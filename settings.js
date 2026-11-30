@@ -1,3 +1,4 @@
+import {bindSheetDrag,enterPanel,leavePanel,slideContent,travel} from './motion.js';
 import {languageNames,resolveLocale,translateLabel,translateUI} from './locale.js';
 import releases from './release-notes.js';
 
@@ -86,7 +87,7 @@ function row(title,opt={}){
 }
 const newScreen=(key,symbol,sub)=>row(sections[key],{id:'page',value:key,symbol,sub});
 const mainButton=(title,id)=>'<button class="hk-primary" '+action(id)+'>'+esc(title)+'</button>';
-const toggle=(title,id,value)=>'<button type="button" class="hk-setting-row" role="switch" aria-checked="'+!!value+'" '+action('switch',id)+'><span class="hk-copy"><strong>'+esc(title)+'</strong></span><span class="hk-track '+(value?'on':'')+'"></span></button>';
+const toggle=(title,id,value)=>'<button type="button" class="hk-setting-row" role="switch" aria-checked="'+!!value+'" '+action('switch',id)+'><span class="hk-copy"><strong>'+esc(title)+'</strong></span><span class="hk-track '+(value?'on':'')+'"><span class="hk-track-thumb"></span></span></button>';
 const empty=(title,sub,symbol)=>'<div class="hk-setting-empty">'+ico(symbol,42)+'<strong>'+esc(title)+'</strong><span class="hk-muted">'+esc(sub)+'</span></div>';
 const selected=()=>'<span class="hk-selected">'+ico('check',20)+'</span>';
 const choice=(title,id,value,active)=>row(title,{id,value,tail:active?selected():''});
@@ -101,20 +102,21 @@ export function openSettings(state,save,close,first='home') {
   overlay.innerHTML='<section class="hk-setting-sheet" role="dialog" aria-modal="true" aria-labelledby="hk-settings-title"><div class="hk-grip"></div><header><button type="button" data-act="back"></button><h2 id="hk-settings-title"></h2></header><div class="hk-scroll"></div></section>';
   const oldFocus=document.activeElement;
   document.body.append(overlay);
+  const panel=overlay.querySelector('.hk-setting-sheet');
   const scroller=overlay.querySelector('.hk-scroll'),backBtn=overlay.querySelector('header button');
   const stack=[first],offsets=[];
   let notice='',pending=null,archivedId=null,dragId=null;
   let reminder=copy(state.prefs.reminder||{enabled:false,days:[1,2,3,4,5,6,0],time:'18:00'});
   const pref=k=>state.prefs[k]??defaults[k];
   const persist=()=>{applySettings(state.prefs);save()};
-  const push=screen=>{offsets.push(scroller.scrollTop);stack.push(screen);notice='';render(0);backBtn.focus({preventScroll:true})};
+  const push=screen=>{offsets.push(scroller.scrollTop);stack.push(screen);notice='';render(0);slideContent(scroller,1);backBtn.focus({preventScroll:true})};
   function done(){
-    overlay.remove();document.removeEventListener('keydown',onKey);if(window.habitKitSettingsBack===back)delete window.habitKitSettingsBack;
+    leavePanel(overlay,panel);document.removeEventListener('keydown',onKey);if(window.habitKitSettingsBack===back)delete window.habitKitSettingsBack;
     close?.();if(oldFocus?.isConnected)oldFocus.focus({preventScroll:true});
   }
   function back(){
     if(stack.length===1){done();return true}
-    stack.pop();notice='';pending=null;render(offsets.pop()||0);return true;
+    stack.pop();notice='';pending=null;render(offsets.pop()||0);slideContent(scroller,-1);return true;
   }
   function onKey(event){
     if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();back();return}
@@ -271,8 +273,15 @@ export function openSettings(state,save,close,first='home') {
       }
     }catch(err){notice=err.message||'Не удалось выполнить действие'}
     render();
+    if(id==='switch'){
+      const track=scroller.querySelector('[data-act="switch"][data-val="'+CSS.escape(val)+'"] .hk-track');
+      const checked=track?.classList.contains('on');
+      if(track)travel(track.firstElementChild,{transform:`translateX(${checked?0:20}px)`},
+        {transform:`translateX(${checked?20:0}px)`},220);
+    }
   });
   render(0);backBtn.focus({preventScroll:true});
+  bindSheetDrag(overlay.querySelector('.hk-grip'),panel,done);enterPanel(panel);
   return done;
 }
 export function openIntroduction(state,save,close){return openSettings(state,save,close,'intro')}

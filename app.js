@@ -1,3 +1,4 @@
+import {bindSheetDrag,enterPanel,leavePanel,slideContent,travel} from './motion.js';
 import {translateUI} from './locale.js';
 import {editHabit} from './editor.js';
 import {openDetail,openDay,openStats,streak,completed,filled,formatSeries,rulesAt,closeDetails} from './details.js';
@@ -82,6 +83,8 @@ if (hasVibration) {
 }
 
 let messageTimer;
+let viewDirection = 0;
+let oldTabIndex = -1;
 function notify(msg){document.querySelector('#message').textContent=msg;clearTimeout(messageTimer);messageTimer=setTimeout(()=>document.querySelector('#message').textContent='',3800);}
 function save(){try{if(storageProblem)throw Error();localStorage.setItem(key,JSON.stringify(state));}catch{notify('Не удалось сохранить данные на этом устройстве');return false;}render();return true;}
 function color(h){return /^#[a-f\d]{3,8}$/i.test(h.color)?h.color:'#f66554';}
@@ -122,6 +125,7 @@ function names(){return [...new Set(state.habits.filter(h=>!h.archived).flatMap(
 function views(){const result=(p().enabledViews||Object.keys(viewNames)).filter(v=>v in viewNames);return result.length?result:['cards'];}
 function render(){
  applySettings(p());
+ document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
  document.documentElement.classList.toggle('hk-haptics-enabled',hapticsEnabled());
  const active=state.habits.filter(h=>!h.archived), available=views();if(!available.includes(view))view=available[0];
  if(!names().includes(category))category='';
@@ -131,19 +135,33 @@ function render(){
  if(order==='hide')list=list.filter(h=>!done(h));if(order==='bottom')list.sort((a,b)=>Number(done(a))-Number(done(b)));
  const toolbar=`<header class="hk-toolbar">${button('settings','Настройки','settings')}<div class="hk-space"></div>${p().search?button('search','Поиск привычек','search'):''}${button('filters','Фильтры','list-filter')}${button('stats','Графики и статистика','chart-no-axes-combined')}${button('new','Новая привычка','plus','primary')}</header>`;
  const pills=filtersOpen?`<div class="hk-pills">${p().completedFilter!==false?button('order',orderNames[order]||orderNames.inline,'list-checks'):''}${names().length&&p().showFilter!==false?`<button data-action="categories">${icon('tags',16)} ${p().categoryNames!==false?esc(category||'Все категории'):''}</button>`:''}</div>`:'';
- const nav=p().bottomBar!==false?`<nav class="hk-switch" aria-label="Режим просмотра">${available.map(v=>button('view-'+v,viewNames[v],viewIcons[v],view===v?'active':'')).join('')}</nav>`:'';
+ const nav=p().bottomBar!==false?`<nav class="hk-switch" style="--tab-index:${available.indexOf(view)}" aria-label="Режим просмотра"><span class="hk-selection" aria-hidden="true"></span>${available.map(v=>button('view-'+v,viewNames[v],viewIcons[v],view===v?'active':'')).join('')}</nav>`:'';
  let content;
  if(!list.length){const title=!active.length?'Привычек не найдено':query?'Нет привычек по запросу «'+search+'»':category?'В этой категории нет привычек':'На сегодня всё выполнено!';
  content=`<section class="hk-empty"><img src="./assets/icon-192.png" alt=""><h1>${esc(title)}</h1>${!active.length?'<p>Создайте новую привычку, чтобы отслеживать прогресс</p>':''}<button class="primary" data-action="${!active.length?'new':'reset'}">${!active.length?'Новая привычка':query?'Очистить поиск':category?'Сбросить категорию':'Показать выполненные'}</button></section>`;}
  else if(view==='compact')content=compact(list);
  else if(view==='month')content=`<div class="hk-subline"><button data-action="month">${esc(fmt(selectedMonth+'-01',{month:'long',year:'numeric'}))} ${icon('chevron-down',14)}</button></div><div class="hk-monthlist">${list.map(h=>card(h,true)).join('')}</div>`;
  else content=`<div class="hk-cards">${list.map(h=>card(h)).join('')}</div>`;
- root.innerHTML=toolbar+(searchOpen?`<label class="hk-search">${icon('search',17)}<input id="searchHabits" type="search" placeholder="Поиск привычек" value="${esc(search)}"></label>`:'')+pills+content+nav;
+ root.innerHTML=toolbar+(searchOpen?`<label class="hk-search">${icon('search',17)}<input id="searchHabits" type="search" placeholder="Поиск привычек" value="${esc(search)}"></label>`:'')+pills+`<div class="hk-view">${content}</div>`+nav;
+ if(viewDirection){
+   slideContent(root.querySelector('.hk-view'),viewDirection);
+   const indicator=root.querySelector('.hk-selection');
+   if(indicator&&oldTabIndex>=0)travel(indicator,{transform:`translateX(${oldTabIndex*50}px)`},{transform:`translateX(${available.indexOf(view)*50}px)`},290);
+   viewDirection=0;
+ }
+ root.querySelectorAll('.hk-switch button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('active')));
  if(p().dragSort!==false)root.querySelectorAll('[data-h]').forEach(el=>el.draggable=true);
  translateUI(root,new Set([...names(),...state.habits.map(h=>h.name)]));
 }
-function sheet(title,body){sheets.innerHTML=`<div class="hk-scrim"><section class="hk-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hk-handle"></div><h2>${esc(title)}</h2>${body}</section></div>`;translateUI(sheets,new Set([...names(),...state.habits.map(h=>h.name)]));sheets.querySelector('button,input')?.focus();}
-function closeSheet(){sheets.replaceChildren();}
+function sheet(title,body){const entering=!sheets.querySelector('.hk-scrim:not([inert])');sheets.innerHTML=`<div class="hk-scrim"><section class="hk-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hk-handle"></div><h2>${esc(title)}</h2>${body}</section></div>`;translateUI(sheets,new Set([...names(),...state.habits.map(h=>h.name)]));sheets.querySelector('button,input')?.focus({preventScroll:true});
+ const panel=sheets.querySelector('.hk-sheet');
+ bindSheetDrag(panel.querySelector('.hk-handle'),panel,closeSheet);
+ if(entering)enterPanel(panel);
+}
+function closeSheet(){
+ const scrim=sheets.querySelector('.hk-scrim:not([inert])');
+ if(scrim)leavePanel(scrim,scrim.querySelector('.hk-sheet'));
+}
 function choices(items,current,action){return items.map(([id,label])=>`<button class="item" data-sheet="${action}" data-id="${esc(id)}">${esc(label)}${id===current?icon('check',18):''}</button>`).join('');}
 function monthSheet(){
  const currentYear=new Date().getFullYear(),selectedYear=Number(selectedMonth.slice(0,4));
@@ -172,7 +190,12 @@ function quick(h,date){
  if(date<h.start&&value)h.start=date;
  save();
 }
-function setView(v){view=v;p().view=v;save();}
+function setView(v){
+ if(v===view)return;
+ oldTabIndex=views().indexOf(view);
+ viewDirection=Math.sign(views().indexOf(v)-oldTabIndex);
+ view=v;p().view=v;save();
+}
 function action(id,h){switch(id){
  case 'new':edit();break;case 'settings':openSettings(state,save,render);break;case 'stats':openStats(state.habits.filter(h=>!h.archived),api);break;
  case 'check':quick(h,today());break;case 'filters':filtersOpen=!filtersOpen;p().filtersOpen=filtersOpen;save();break;case 'order':orderSheet();break;
@@ -199,8 +222,8 @@ root.addEventListener('pointermove',e=>{if(startPoint&&Math.hypot(startPoint[0]-
 for(const evt of ['pointerup','pointercancel','contextmenu'])root.addEventListener(evt,e=>{clearTimeout(pressTimer);if(evt==='contextmenu'&&e.target.closest('[data-h]'))e.preventDefault();});
 let touch;root.addEventListener('touchstart',e=>{touch=e.touches[0];},{passive:true});
 root.addEventListener('touchend',e=>{if(!touch||p().swipeViews===false)return;const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;if(Math.abs(dx)>85&&Math.abs(dy)<50){const v=views(),next=v[v.indexOf(view)+(dx<0?1:-1)];if(next)setView(next);}touch=null;},{passive:true});
-function back(){if(window.habitEditorBack?.()||window.habitKitSettingsBack?.()||closeDetails())return true;if(sheets.childElementCount){closeSheet();return true;}if(searchOpen){searchOpen=false;search='';render();return true;}return false;}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheets.childElementCount){closeSheet();e.preventDefault();}});
+function back(){if(window.habitEditorBack?.()||window.habitKitSettingsBack?.()||closeDetails())return true;if(sheets.querySelector('.hk-scrim:not([inert])')){closeSheet();return true;}if(searchOpen){searchOpen=false;search='';render();return true;}return false;}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheets.querySelector('.hk-scrim:not([inert])')){closeSheet();e.preventDefault();}});
 if(!history.state?.hk)history.pushState({hk:true},'','#app');
 window.addEventListener('popstate',()=>{if(back())history.pushState({hk:true},'','#app');});
 let lastDay=today(),lastWidth=innerWidth;

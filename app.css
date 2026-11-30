@@ -19,3 +19,106 @@
 .hk-haptic-anchor{position:relative}
 .hk-haptic-label{display:none}
 .hk-haptics-enabled :is(button,[role="button"]):not(:disabled,[aria-disabled="true"]) > .hk-haptic-label{display:block;position:absolute;inset:0;cursor:inherit}
+
+/* Shared surfaces and control feedback for the mobile layout. */
+:root {
+  --bg:#101014;
+  --panel:#1c1c22;
+  --surface:#292932;
+  --text:#f5f5f8;
+  --muted:#aaaab8;
+  --line:#34343e;
+  --accent:#b8a6f7;
+  --on-accent:#211831;
+  --glass:rgb(37 37 46 / .86);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+:root[data-theme=light] {
+  --bg:#f2f2f7;
+  --panel:#fff;
+  --surface:#e7e7ee;
+  --text:#181820;
+  --muted:#686877;
+  --line:#dedee8;
+  --accent:#654ac2;
+  --on-accent:#fff;
+  --glass:rgb(255 255 255 / .86);
+}
+@media(prefers-color-scheme:light) {
+  :root[data-theme=system] {
+    --bg:#f2f2f7;
+    --panel:#fff;
+    --surface:#e7e7ee;
+    --text:#181820;
+    --muted:#686877;
+    --line:#dedee8;
+    --accent:#654ac2;
+    --on-accent:#fff;
+    --glass:rgb(255 255 255 / .86);
+  }
+}
+#dashboard {padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.hk-toolbar {padding-block:6px 18px}
+#dashboard .hk-toolbar button {width:44px;height:44px;background:var(--panel)!important;border-color:transparent}
+#dashboard .hk-toolbar .primary {background:var(--accent)!important;color:var(--on-accent)}
+.hk-view {min-width:0}
+.hk-card,.hk-monthcard,.hk-compact {border-color:color-mix(in srgb,var(--line) 65%,transparent)}
+.hk-cardhead strong {font-size:1.07rem;letter-spacing:-.015em}
+.hk-card .hk-chart {margin-block:14px}
+.hk-switch {
+  isolation:isolate;
+  direction:ltr;
+  bottom:calc(9px + var(--safe-bottom));
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);
+  backdrop-filter:blur(22px) saturate(160%);
+  border-color:color-mix(in srgb,var(--line) 82%,transparent);
+  box-shadow:0 5px 22px #0002,inset 0 1px 0 #ffffff18;
+}
+.hk-selection {
+  pointer-events:none;
+  position:absolute;
+  inset:5px auto 5px 5px;
+  z-index:-1;
+  width:46px;
+  border-radius:24px;
+  background:color-mix(in srgb,var(--accent) 20%,var(--surface));
+  transform:translateX(calc(var(--tab-index) * 50px));
+}
+#dashboard .hk-switch button.active {background:none;color:var(--accent)}
+#sheets .hk-sheet {border-radius:28px 28px 0 0}
+#sheets .hk-handle,.he-handle,.hk-grip {
+  position:relative;
+  width:36px;
+  height:5px;
+  min-height:5px;
+  background:var(--muted);
+  opacity:.55;
+  touch-action:none;
+  cursor:grab;
+}
+:is(#sheets .hk-handle,.he-handle,.hk-grip)::before {
+  content:"";
+  position:absolute;
+  inset:-8px -28px;
+}
+:is(.hk-settings,.he-shade,.hk-scrim) {transition:background-color 220ms ease-out}
+:is(.hk-settings,.he-shade,.hk-scrim)[inert] {pointer-events:none}
+:is(.hk-settings,.he-shade,.hd-layer,#sheets) :is(input:not([type=checkbox]),select,textarea) {font-size:16px}
+#dashboard button,#sheets button,.hk-settings button,.he-shade button,.hd-layer button {
+  touch-action:manipulation;
+  transition:scale 180ms cubic-bezier(.2,.75,.25,1),filter 160ms ease-out;
+}
+:is(#dashboard,#sheets,.hk-settings,.he-shade,.hd-layer) button:not(:disabled):active {
+  scale:.96;
+  filter:brightness(.88);
+  transition-duration:70ms;
+}
+@media(prefers-reduced-motion:reduce) {
+  :is(#dashboard,#sheets,.hk-settings,.he-shade,.hd-layer) button,
+  :is(.hk-settings,.he-shade,.hk-scrim) {transition:none}
+  :is(#dashboard,#sheets,.hk-settings,.he-shade,.hd-layer) button:not(:disabled):active {scale:1}
+}
+@media(prefers-reduced-transparency:reduce) {
+  .hk-switch {background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}
+}

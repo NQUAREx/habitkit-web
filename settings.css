@@ -44,7 +44,6 @@
 .hk-hero svg {display:block;width:45px;height:45px;margin:0 auto 10px;color:var(--accent)}
 .hk-hero h2 {margin:6px 0;font-size:1.55rem}
 @media(min-width:800px) {.hk-settings .hk-setting-sheet {max-width:760px;height:min(95%,920px)}}
-@media(prefers-reduced-motion:no-preference){.hk-settings .hk-setting-sheet {animation:hk-rise .19s ease-out}@keyframes hk-rise{from{transform:translateY(5%);opacity:.4}to{transform:none;opacity:1}}}
 .hk-settings:is([data-page=intro],[data-page=news]) header{display:none}
 .hk-settings:is([data-page=intro],[data-page=news]) .hk-scroll{padding-bottom:0}
 .hk-settings:is([data-page=intro],[data-page=news]) .hk-primary{position:sticky;bottom:0;margin:16px 0 0;border:8px solid var(--bg);border-radius:32px;padding:12px;text-align:center}
@@ -54,3 +53,13 @@
 .hk-release-banner{display:block;width:100%;border-radius:18px;margin:24px 0}
 .hk-settings[data-page=news] .hk-group{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
 .hk-settings[data-page=news] .hk-row{border:0;align-items:flex-start;padding-inline:2px}
+.hk-settings .hk-setting-sheet {border-radius:28px 28px 0 0}
+.hk-settings .hk-scroll {background:var(--bg)}
+.hk-settings .hk-group {border-radius:14px;border-color:transparent}
+.hk-settings .hk-group .hk-setting-row + .hk-setting-row {border-top:1px solid var(--line)}
+.hk-settings .hk-setting-row .hk-copy strong {font-weight:550}
+.hk-settings .hk-track {width:48px;height:28px;padding:2px}
+.hk-settings .hk-track::before {display:none}
+.hk-track-thumb {display:block;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0003}
+.hk-settings .hk-track.on {background:#34a853}
+.hk-track.on .hk-track-thumb {transform:translateX(20px)}

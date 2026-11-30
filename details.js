@@ -1,3 +1,4 @@
+import {enterPanel,leavePanel,slideContent} from './motion.js';
 import {translateUI,translateLabel} from './locale.js';
 const pad = value => String(value).padStart(2, '0');
 const key = date => [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
@@ -101,7 +102,8 @@ const layers=[];
 function pop(){
   const layer=layers.pop();
   if(!layer)return;
-  layer.node.remove();
+  if(layer.node.classList.contains('hd-stats'))leavePanel(layer.node);
+  else leavePanel(layer.node,layer.node,true);
   if(layers.length){layers.at(-1).node.inert=false;layers.at(-1).render();}
   else layer.api.close?.();
 }
@@ -125,6 +127,8 @@ function layer(title,api,draw,color) {
   }};
   if(layers.length)layers.at(-1).node.inert=true;
   layers.push(l);document.body.append(node);l.render();
+  if(node.classList.contains('hd-stats'))enterPanel(node);
+  else slideContent(node,1);
   return l;
 }
 function heading(text){return el('h3','hd-title',text);}

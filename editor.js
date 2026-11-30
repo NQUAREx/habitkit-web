@@ -1,3 +1,4 @@
+import {bindSheetDrag,enterPanel,leavePanel,slideContent} from './motion.js';
 import {translateUI} from './locale.js';
 const palette = [
   ['Красный','#ff5f4d'],['Оранжевый','#ff8425'],['Янтарный','#ffad12'],['Жёлтый','#ffba00'],['Лайм','#a4cd24'],['Зелёный','#49c657'],['Изумрудный','#30b96a'],
@@ -54,6 +55,7 @@ export function editHabit(habit,onSave,onClose){
   overlay.setAttribute('role','dialog');
   overlay.setAttribute('aria-modal','true');
   overlay.innerHTML='<div class="he-sheet"><div class="he-handle"></div><div class="he-head"></div><div class="he-body"></div><div class="he-foot"></div></div>';
+  const panel=overlay.querySelector('.he-sheet');
   const lastFocus=document.activeElement;
   document.body.append(overlay);
   const body=overlay.querySelector('.he-body'),head=overlay.querySelector('.he-head'),foot=overlay.querySelector('.he-foot');
@@ -63,7 +65,7 @@ export function editHabit(habit,onSave,onClose){
   function dismiss(){
     document.removeEventListener('keydown',keyDown,true);
     if(window.habitEditorBack===back)delete window.habitEditorBack;
-    overlay.remove(); lastFocus?.focus?.({preventScroll:true});
+    leavePanel(overlay,panel); lastFocus?.focus?.({preventScroll:true});
   }
   function save(){
     if(!valid())return;
@@ -105,11 +107,11 @@ export function editHabit(habit,onSave,onClose){
   function back(){
     if(alert){closeAlert();return true}
     if(page==='main'){confirmExit();return true}
-    const parent=parents.pop();page=parent.page;render(parent.scroll);return true;
+    const parent=parents.pop();page=parent.page;render(parent.scroll);slideContent(body,-1);return true;
   }
   function keyDown(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();back()}}
   document.addEventListener('keydown',keyDown,true);window.habitEditorBack=back;
-  function open(next){parents.push({page,scroll:body.scrollTop});page=next;render(0)}
+  function open(next){parents.push({page,scroll:body.scrollTop});page=next;render(0);slideContent(body,1)}
   function field(title,key,value,type='text',extra=''){
     return '<label class="he-field">'+label(title)+'<input class="he-input" type="'+type+'" data-field="'+key+'" value="'+esc(value)+'" '+extra+'></label>';
   }
@@ -287,6 +289,7 @@ export function editHabit(habit,onSave,onClose){
     }
     render();
   });
+  bindSheetDrag(overlay.querySelector('.he-handle'),panel,confirmExit);enterPanel(panel);
   render(0);
   head.querySelector('button').focus({preventScroll:true});
 }
