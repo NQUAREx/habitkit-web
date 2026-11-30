@@ -40,7 +40,7 @@ function heatmap(h){
   cells+=gridCell(h,day,end);
  }
  const axis=Array.from({length:7},(_,i)=>`<span>${i%2===1?esc(fmt(shift(first,i),{weekday:'short'})):''}</span>`).join('');
- return `<div class="hk-chart" style="--cols:${cols}"><div class="hk-monthlabels">${labels}</div><div class="hk-axis">${axis}</div><div class="hk-grid" role="img" aria-label="График постоянства">${cells}</div></div>`;
+ return `<div class="hk-chart" style="--cols:${cols}"><div class="hk-monthlabels">${p().monthLabels===false?'':labels}</div><div class="hk-axis">${p().dayLabels===false?'':axis}</div><div class="hk-grid" role="img" aria-label="График постоянства">${cells}</div></div>`;
 }
 function monthGrid(h){
  const first=selectedMonth+'-01',day=dateOf(first);const blank=(day.getDay()-(p().weekStart??1)+7)%7;
@@ -52,11 +52,11 @@ function check(h){let done=completed(h,today());return button('check',done?'От
 function card(h,month=false){
  const series=formatSeries(h,streak(h,today()));
  const avatar=`<span class="hk-avatar">${icon(h.icon||'activity',25)}</span>`;
- return `<article tabindex="0" role="button" aria-label="${esc(h.name)}" data-h="${esc(h.id)}" style="--hc:${color(h)}" class="${month?'hk-monthcard':'hk-card'}"><div class="hk-cardhead">${month?check(h):avatar}<div><strong>${esc(h.name)}</strong>${month?`<small>${esc(series)}</small>`:''}${p().categoryNames&&h.categories?.length?`<small>${esc(h.categories.join(' · '))}</small>`:''}</div>${month?'':check(h)}</div>${month?monthGrid(h):heatmap(h)}${month?'':`<div class="hk-badges">${p().streak!==false?badge('flame',series):''}${p().streakGoal!==false?badge('target',repeatText(h)):''}</div>`}</article>`;
+ return `<article tabindex="0" role="button" aria-label="${esc(h.name)}" data-h="${esc(h.id)}" style="--hc:${color(h)}" class="${month?'hk-monthcard':'hk-card'}"><div class="hk-cardhead">${month?check(h):avatar}<div><strong>${esc(h.name)}</strong>${month&&p().monthStreak!==false?`<small>${esc(series)}</small>`:''}${p().cardCategories!==false&&h.categories?.length?`<small>${esc(h.categories.join(' · '))}</small>`:''}</div>${month?'':check(h)}</div>${month?monthGrid(h):heatmap(h)}${month?'':`<div class="hk-badges">${p().cardsStreak!==false?badge('flame',series):''}${p().streakGoal!==false?badge('target',repeatText(h)):''}</div>`}</article>`;
 }
 function compact(habits){
  const count=Math.max(1,Math.min(7,p().compactDays||5)),dates=Array.from({length:count},(_,i)=>shift(today(),i-count+1));
- return `<div class="hk-subline"><button data-action="compact-settings">Последние ${count} дн.</button><span class="hk-micro">${esc(fmt(dates[0],{month:'short',day:'numeric'}))} — ${esc(fmt(today(),{month:'short',day:'numeric'}))}</span></div><div class="hk-compact" style="--count:${count}"><div class="hk-compactrow hk-micro"><span>${habits.length} привычек</span>${dates.map(d=>`<span class="day">${esc(fmt(d,{weekday:'short'}))}<br>${dateOf(d).getDate()}</span>`).join('')}</div>${habits.map(h=>`<div class="hk-compactrow" data-h="${esc(h.id)}" style="--hc:${color(h)}"><div class="hk-compactname" tabindex="0" role="button" aria-label="${esc(h.name)}"><span class="hk-avatar">${icon(h.icon)}</span>${p().compactNames===false?'':`<strong>${esc(h.name)}</strong>`}</div>${dates.map(d=>`<button class="hk-mini ${d===today()&&p().highlightToday!==false?'today ':''}${completed(h,d)?'done':''}" aria-label="${esc(h.name)} · ${esc(fmt(d,{dateStyle:'long'}))}" data-quick="${d}">${completed(h,d)?icon('check',16):''}</button>`).join('')}</div>`).join('')}</div>`;
+ return `<div class="hk-subline"><button data-action="compact-settings">Последние ${count} дн.</button><span class="hk-micro">${esc(fmt(dates[0],{month:'short',day:'numeric'}))} — ${esc(fmt(today(),{month:'short',day:'numeric'}))}</span></div><div class="hk-compact" style="--count:${count}"><div class="hk-compactrow hk-micro"><span>${habits.length} привычек</span>${dates.map(d=>`<span class="day">${esc(fmt(d,{weekday:'short'}))}<br>${dateOf(d).getDate()}</span>`).join('')}</div>${habits.map(h=>`<div class="hk-compactrow" data-h="${esc(h.id)}" style="--hc:${color(h)}"><div class="hk-compactname" tabindex="0" role="button" aria-label="${esc(h.name)}"><span class="hk-avatar">${icon(h.icon)}</span>${p().compactNames===false?'':`<strong>${esc(h.name)}</strong>`}${p().compactStreak?`<small>${esc(formatSeries(h,streak(h,today())))}</small>`:''}</div>${dates.map(d=>`<button class="hk-mini ${d===today()&&p().highlightToday!==false?'today ':''}${completed(h,d)?'done':''}" aria-label="${esc(h.name)} · ${esc(fmt(d,{dateStyle:'long'}))}" data-quick="${d}">${completed(h,d)?icon('check',16):''}</button>`).join('')}</div>`).join('')}</div>`;
 }
 function names(){return [...new Set(state.habits.filter(h=>!h.archived).flatMap(h=>h.categories||[]))].sort((a,b)=>(p().categories||[]).indexOf(a)-(p().categories||[]).indexOf(b));}
 function views(){const result=(p().enabledViews||Object.keys(viewNames)).filter(v=>v in viewNames);return result.length?result:['cards'];}
@@ -69,7 +69,7 @@ function render(){
  const done=h=>h.kind!=='quit'&&completed(h,today());
  if(order==='hide')list=list.filter(h=>!done(h));if(order==='bottom')list.sort((a,b)=>Number(done(a))-Number(done(b)));
  const toolbar=`<header class="hk-toolbar">${button('settings','Настройки','settings')}<div class="hk-space"></div>${p().search?button('search','Поиск привычек','search'):''}${button('filters','Фильтры','list-filter')}${button('stats','Графики и статистика','chart-no-axes-combined')}${button('new','Новая привычка','plus','primary')}</header>`;
- const pills=filtersOpen?`<div class="hk-pills">${p().completedFilter!==false?button('order',orderNames[order]||orderNames.inline,'list-checks'):''}${names().length&&p().showFilter!==false?`<button data-action="categories">${icon('tags',16)} ${esc(category||'Все категории')}</button>`:''}</div>`:'';
+ const pills=filtersOpen?`<div class="hk-pills">${p().completedFilter!==false?button('order',orderNames[order]||orderNames.inline,'list-checks'):''}${names().length&&p().showFilter!==false?`<button data-action="categories">${icon('tags',16)} ${p().categoryNames!==false?esc(category||'Все категории'):''}</button>`:''}</div>`:'';
  const nav=p().bottomBar!==false?`<nav class="hk-switch" aria-label="Режим просмотра">${available.map(v=>button('view-'+v,viewNames[v],viewIcons[v],view===v?'active':'')).join('')}</nav>`:'';
  let content;
  if(!list.length){const title=!active.length?'Привычек не найдено':query?'Нет привычек по запросу «'+search+'»':category?'В этой категории нет привычек':'На сегодня всё выполнено!';
@@ -78,7 +78,7 @@ function render(){
  else if(view==='month')content=`<div class="hk-subline"><button data-action="month">${esc(fmt(selectedMonth+'-01',{month:'long',year:'numeric'}))} ${icon('chevron-down',14)}</button></div><div class="hk-monthlist">${list.map(h=>card(h,true)).join('')}</div>`;
  else content=`<div class="hk-cards">${list.map(h=>card(h)).join('')}</div>`;
  root.innerHTML=toolbar+(searchOpen?`<label class="hk-search">${icon('search',17)}<input id="searchHabits" type="search" placeholder="Поиск привычек" value="${esc(search)}"></label>`:'')+pills+content+nav;
- if(p().dragSort)root.querySelectorAll('[data-h]').forEach(el=>el.draggable=true);
+ if(p().dragSort!==false)root.querySelectorAll('[data-h]').forEach(el=>el.draggable=true);
  translateUI(root,new Set([...names(),...state.habits.map(h=>h.name)]));
 }
 function sheet(title,body){sheets.innerHTML=`<div class="hk-scrim"><section class="hk-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hk-handle"></div><h2>${esc(title)}</h2>${body}</section></div>`;translateUI(sheets,new Set([...names(),...state.habits.map(h=>h.name)]));sheets.querySelector('button,input')?.focus();}
@@ -161,7 +161,7 @@ function moveHabit(from,to) {
 }
 root.addEventListener('dragstart',e=>{
  const item=e.target.closest('[data-h]');
- if(!p().dragSort||!item){e.preventDefault();return;}
+ if(p().dragSort===false||!item){e.preventDefault();return;}
  clearTimeout(pressTimer);dragId=item.dataset.h;e.dataTransfer.setData('text/plain',dragId);e.dataTransfer.effectAllowed='move';
 });
 root.addEventListener('dragover',e=>{if(dragId&&e.target.closest('[data-h]'))e.preventDefault();});

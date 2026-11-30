@@ -12,7 +12,7 @@ const weekLabels=['Неделя начинается в воскресенье',
 const viewNames={cards:'Карточки',compact:'Компактный вид',month:'Вид по месяцам'};
 const completedLabels={inline:'Показывать на месте',bottom:'Перемещать вниз',hide:'Скрыть'};
 const modes={system:'Системная',light:'Светлая',dark:'Тёмная'};
-const defaults={weekStart:1,haptics:true,notes:true,highlightToday:true,theme:'dark',widgetTheme:'system',bottomBar:true,swipeViews:true,showFilter:true,categoryNames:true,completedFilter:true,search:false,dragSort:false,streak:true,streakGoal:true,completed:'inline',enabledViews:['cards','compact','month'],locale:'ru',dailyBackup:true};
+const defaults={weekStart:1,haptics:true,notes:true,highlightToday:true,theme:'dark',widgetTheme:'system',bottomBar:true,swipeViews:true,showFilter:true,categoryNames:true,completedFilter:true,search:false,dragSort:true,cardsStreak:true,compactStreak:false,monthStreak:true,monthLabels:true,dayLabels:true,cardCategories:true,streak:true,streakGoal:true,completed:'inline',enabledViews:['cards','compact','month'],locale:'ru',dailyBackup:true};
 const sections={home:'Настройки',general:'Основные',overview:'Обзор',theme:'Тема',language:'Язык',archive:'Архив привычек',backup:'Копия и восстановление',sort:'Отсортировать привычки',intro:'Показать введение',news:'Показать, что нового',pro:'HabitKit Pro',restore:'Восстановить из копии',week:'Начало недели',reminder:'Ежедневные напоминания о проверке',completed:'Выполненные привычки',confirm:'Восстановить из копии',archiveHabit:'Архив привычек',info:'О приложении'};
 const readStored=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 export function applySettings(prefs={}) {
@@ -139,10 +139,11 @@ export function openSettings(state,save,close,first='home') {
       heading('Виджеты главного экрана')+group(row('На экран «Домой»',{sub:'В Safari нажмите «Поделиться», затем «На экран Домой».',symbol:'smartphone'}));
   }
   function overview(){
-    const viewList=pref('enabledViews');
-    return group(row('Выполненные привычки',{id:'page',value:'completed',sub:completedLabels[pref('completed')]}))+
-      heading('Режимы просмотра панели')+group(prefsRows([['bottomBar','Показать нижнюю панель'],['swipeViews','Переключать режимы просмотра свайпом']])+Object.entries(viewNames).map(([id,title])=>choice(title,'view',id,viewList.includes(id))).join(''))+
-      heading('Настройка панели')+group(prefsRows([['showFilter','Показать фильтр'],['categoryNames','Показать названия категорий'],['completedFilter','Показать фильтр выполненных привычек'],['search','Показать кнопку поиска'],['dragSort','Перетаскивание для сортировки'],['streak','Показывать длину серии'],['streakGoal','Показывать цель серии']]));
+    const compactDays=pref('compactDays')||5;
+    return heading('Режимы просмотра панели')+group(prefsRows([['bottomBar','Показать нижнюю панель'],['swipeViews','Переключать режимы просмотра свайпом'],['showFilter','Показать фильтр'],['categoryNames','Показать названия категорий'],['completedFilter','Показать фильтр выполненных привычек'],['search','Показать кнопку поиска']])+row('Выполненные привычки',{id:'page',value:'completed',sub:completedLabels[pref('completed')]})+prefsRows([['dragSort','Перетаскивание для сортировки']]))+
+      heading('Показывать длину серии')+group(prefsRows([['cardsStreak','Карточки'],['compactStreak','Компактный вид'],['monthStreak','Вид по месяцам']]))+
+      heading('Настройка панели')+group(prefsRows([['streakGoal','Показывать цель серии'],['monthLabels','Показывать метки месяцев'],['dayLabels','Показывать метки дней'],['cardCategories','Показывать категории']]))+
+      heading('Компактный список')+group(row('Отображаемые дни')+'<div class="hk-week">'+Array.from({length:7},(_,i)=>'<button '+action('compactDays',i+1)+' aria-pressed="'+(compactDays===i+1)+'">'+(i+1)+'</button>').join('')+'</div>'+row('Названия привычек')+'<div class="hk-week">'+['Скрыто','Видимо'].map((v,i)=>'<button '+action('compactNames',i)+' aria-pressed="'+((pref('compactNames')!==false)===!!i)+'">'+v+'</button>').join('')+'</div>');
   }
   function rem(){
     return note('Настройте ежедневное уведомление, чтобы напоминать о выполнении привычек.')+
@@ -231,6 +232,8 @@ export function openSettings(state,save,close,first='home') {
         case 'switch':if(val==='draftReminder'){reminder.enabled=!reminder.enabled}else{state.prefs[val]=!pref(val);persist()}break;
         case 'week':state.prefs.weekStart=Number(val);persist();back();return;
         case 'completed':state.prefs.completed=val;persist();back();return;
+        case 'compactDays':state.prefs.compactDays=Number(val);persist();break;
+        case 'compactNames':state.prefs.compactNames=val==='1';persist();break;
         case 'view':{
           const list=pref('enabledViews'),next=list.includes(val)?list.filter(v=>v!==val):[...list,val];
           if(!next.length){notice='Оставьте хотя бы один режим просмотра.';break}
