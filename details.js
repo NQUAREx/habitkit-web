@@ -240,9 +240,9 @@ function monthCard(h,month,onMonth,api){
   head.replaceChildren(choose,button('Сегодня',()=>onMonth(today())),prev,next);
   root.append(grid,head,el('small','hd-cal-hint','Удерживайте день, чтобы добавить заметку'));return root;
 }
-function heatmap(habits,end){
+function heatmap(habits,end,compact=false){
   const card=el('div','hd-heat');
-  const cols=habits.length===1?Math.max(19,Math.min(44,Math.floor((innerWidth-76)/13))):44;
+  const cols=compact?Math.max(19,Math.min(44,Math.floor((innerWidth-76)/13))):44;
   card.style.setProperty('--heat-cols',cols);
   const offset=(parse(end).getDay()-weekStart()+7)%7;
   const start=move(end,-(cols-1)*7-offset);
@@ -307,7 +307,7 @@ export function openDetail(h,api){
     const badges=el('div','hd-badges');
     const repeat=h.repeat||{},freq=({daily:'Каждый день',weekdays:'В определённые дни',weekly:repeat.goal+' / неделя',monthly:repeat.goal+' / месяц',interval:'Раз в '+repeat.goal+' дн.'})[repeat.type]||'Каждый день';
     badges.append(button(formatSeries(h,streak(h,today())),()=>layer('Серия',api,b=>b.append(summary(h)),h.color),'flame'),button(freq,()=>leave(api.edit),'repeat-2'));
-    body.append(hero,heatmap([h],today()),badges,monthCard(h,month,date=>{month=date;view.render();},api));
+    body.append(hero,heatmap([h],today(),true),badges,monthCard(h,month,date=>{month=date;view.render();},api));
     const list=notesList(h,api,3);
     if(!Object.values(h.logs||{}).some(v=>v.note)){
       const label=el('div');label.append(el('strong','','Заметок пока нет'),el('small','hd-caption','Что получилось? Что помешало?'));
