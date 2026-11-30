@@ -99,3 +99,15 @@
 .he-shade .he-primary:disabled {background:var(--surface);opacity:1;color:var(--muted)}
 .he-alert {width:min(100%,295px);background:var(--panel);border-radius:30px;padding:20px 22px 12px}
 .he-alert button {justify-content:center;border-radius:28px!important;min-height:52px}
+.he-shade:is([data-page=categories],[data-page=category]) .he-sheet {
+  border-radius:30px 30px 0 0;background:var(--panel);min-height:288px;
+}
+.he-shade:is([data-page=categories],[data-page=category]) .he-foot {
+  padding-inline:16px;background:var(--panel);
+}
+.he-shade:is([data-page=categories],[data-page=category]) .he-body {padding-top:10px}
+.he-shade:is([data-page=categories],[data-page=category]) .he-help {font-size:12px;font-weight:600}
+.he-shade .he-category-chip,.he-shade .he-new-category {border-radius:22px;background:var(--surface)}
+.he-shade .he-category-chip > button,.he-shade .he-new-category {padding:8px 12px;font-size:12px;font-weight:650}
+.he-category-fields {display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;margin-top:18px}
+.he-shade .he-category-icon {border-radius:16px;border:1px solid var(--line);background:var(--surface)}

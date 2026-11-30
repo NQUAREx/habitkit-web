@@ -209,7 +209,8 @@ export function editHabit(habit,onSave,onClose){
   }
   function editCategoryPage(){
     return '<p class="he-help">'+(categoryDraft.original?'Измените существующую категорию, измените имя или значок':'Создайте новую категорию. Выберите значок и имя')+'</p>'+
-      field('Название','categoryName',categoryDraft.name,'text','placeholder="Фитнес, Финансы, Личное, ..."')+row('Выбрать значок','icons','category',glyph(categoryDraft.icon,24));
+      '<div class="he-category-fields"><button aria-label="Выбрать значок" class="he-category-icon" '+cmd('icons','category')+'>'+glyph(categoryDraft.icon,24)+'</button>'+
+      '<input class="he-input" type="text" data-field="categoryName" aria-label="Название" placeholder="Фитнес, Финансы, Личное, …" value="'+esc(categoryDraft.name)+'"></div>';
   }
   function render(scroll=body.scrollTop){
     const focusKey=document.activeElement?.dataset?.cmd, focusVal=document.activeElement?.dataset?.val;
