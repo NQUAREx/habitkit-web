@@ -175,7 +175,16 @@ function checkReminders(){
  if(lastReminder===day+time)return;
  lastReminder=day+time;
  const due=r=>r?.time===time&&r.days?.includes(now.getDay());
- const messages=state.habits.filter(h=>!h.archived&&h.reminders?.some(due)).map(h=>h.name);
+ const messages=state.habits.filter(h=>{
+   if(h.archived||!h.reminders?.some(due)||h.start>day)return false;
+   if(h.repeat?.type==='weekdays'&&!h.repeat.days.includes(now.getDay()))return false;
+   if(h.kind!=='quit'&&completed(h,day))return false;
+   if(h.repeat?.type==='interval'&&h.kind!=='quit'){
+     const last=Object.keys(h.logs).filter(d=>d<day&&completed(h,d)).sort().at(-1);
+     if(last&&shift(last,h.repeat.goal)>day)return false;
+   }
+   return true;
+ }).map(h=>h.name);
  if(p().reminder?.enabled&&due(p().reminder))messages.push('Проверьте привычки за сегодня');
  if(messages.length)notify(messages.join(' · '));
 }

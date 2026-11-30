@@ -1,4 +1,4 @@
-const CACHE = 'habitkit-web-v3';
+const CACHE = 'habitkit-web-v4';
 const files = ['./','./index.html','./manifest.webmanifest','./app.css','./app.js','./editor.css','./editor.js','./emoji.json','./settings.css','./settings.js','./details.css','./details.js','./locale.js','./translations.js','./release-notes.js','./assets/icons.js','./assets/lucide.woff2','./assets/icon-180.png','./assets/icon-192.png','./assets/icon-512.png','./assets/release-1-19.webp','./assets/wrapped-dark.webp','./assets/wrapped-light.webp'];
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
