@@ -21,6 +21,66 @@ const viewIcons={cards:'grid-3x3',compact:'list-checks',month:'layout-grid'};
 const orderNames={inline:'Показывать на месте',bottom:'Перемещать вниз',hide:'Скрыть'};
 const repeatText=h=>({daily:'Каждый день',weekdays:(h.repeat?.days||[]).map(n=>fmt(shift('2024-01-07',n),{weekday:'short'})).join(', '),weekly:`${h.repeat?.goal} / неделя`,monthly:`${h.repeat?.goal} / месяц`,interval:`Раз в ${h.repeat?.goal} дн.`}[h.repeat?.type]||'Каждый день');
 let view=p().view||'cards',selectedMonth=today().slice(0,7),category='',search='',searchOpen=false,filtersOpen=p().filtersOpen!==false;
+const hapticControls = 'button, [role="button"]';
+const hapticsEnabled = () => p().haptics !== false;
+const hasVibration = typeof navigator.vibrate === 'function';
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+if (hasVibration) {
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.(hapticControls);
+    if (event.isTrusted && button && !button.closest(':disabled,[aria-disabled="true"]') && hapticsEnabled()) {
+      navigator.vibrate(10);
+    }
+  }, true);
+} else if (isIOS) {
+  const nativeSwitch = document.createElement('input');
+  nativeSwitch.id = 'hk-haptic-switch';
+  nativeSwitch.type = 'checkbox';
+  nativeSwitch.setAttribute('switch', '');
+  nativeSwitch.setAttribute('aria-hidden', 'true');
+  nativeSwitch.tabIndex = -1;
+  document.body.append(nativeSwitch);
+
+  // A real tap on the label lets WebKit activate the switch as a trusted click.
+  let pendingButton;
+  nativeSwitch.addEventListener('change', () => {
+    const button = pendingButton;
+    pendingButton = null;
+    if (button?.isConnected) button.click();
+  });
+
+  function attachLabels(root) {
+    const buttons = [...root.querySelectorAll('button')];
+    if (root.matches('button')) buttons.unshift(root);
+    for (const button of buttons) {
+      if (button.querySelector(':scope > .hk-haptic-label')) continue;
+      const label = document.createElement('label');
+      label.className = 'hk-haptic-label';
+      label.htmlFor = nativeSwitch.id;
+      label.setAttribute('aria-hidden', 'true');
+      if (getComputedStyle(button).position === 'static') button.classList.add('hk-haptic-anchor');
+      label.addEventListener('click', event => {
+        if (!hapticsEnabled() || button.closest(':disabled,[aria-disabled="true"]')) {
+          event.preventDefault();
+          return;
+        }
+        event.stopPropagation();
+        pendingButton = button;
+      });
+      button.append(label);
+    }
+  }
+
+  new MutationObserver(records => {
+    for (const {addedNodes} of records) {
+      for (const node of addedNodes) if (node instanceof HTMLElement) attachLabels(node);
+    }
+  }).observe(document.body, {childList:true, subtree:true});
+  attachLabels(document.body);
+}
+
 let messageTimer;
 function notify(msg){document.querySelector('#message').textContent=msg;clearTimeout(messageTimer);messageTimer=setTimeout(()=>document.querySelector('#message').textContent='',3800);}
 function save(){try{if(storageProblem)throw Error();localStorage.setItem(key,JSON.stringify(state));}catch{notify('Не удалось сохранить данные на этом устройстве');return false;}render();return true;}
@@ -62,6 +122,7 @@ function names(){return [...new Set(state.habits.filter(h=>!h.archived).flatMap(
 function views(){const result=(p().enabledViews||Object.keys(viewNames)).filter(v=>v in viewNames);return result.length?result:['cards'];}
 function render(){
  applySettings(p());
+ document.documentElement.classList.toggle('hk-haptics-enabled',hapticsEnabled());
  const active=state.habits.filter(h=>!h.archived), available=views();if(!available.includes(view))view=available[0];
  if(!names().includes(category))category='';
  const order=p().completed||'inline',query=search.toLocaleLowerCase();
@@ -109,7 +170,7 @@ function quick(h,date){
  const prev=h.logs[date]||{},value=h.mode==='binary'?(prev.value?0:1):Math.round((Number(prev.value||0)+Number(h.step||1))*1e6)/1e6;
  if(value||prev.note)h.logs[date]={...prev,value};else delete h.logs[date];
  if(date<h.start&&value)h.start=date;
- if(p().haptics!==false)navigator.vibrate?.(10);save();
+ save();
 }
 function setView(v){view=v;p().view=v;save();}
 function action(id,h){switch(id){
