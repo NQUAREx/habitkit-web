@@ -102,7 +102,7 @@ function pop(){
   const layer=layers.pop();
   if(!layer)return;
   layer.node.remove();
-  if(layers.length)layers.at(-1).render();
+  if(layers.length){layers.at(-1).node.inert=false;layers.at(-1).render();}
   else layer.api.close?.();
 }
 export function closeDetails(){
@@ -121,7 +121,9 @@ function layer(title,api,draw,color) {
     node.append(head,body);
     draw(body,head.lastChild,l);
     translateUI(node);
+    if(layers.at(-1)===l)node.querySelector('button,select,input')?.focus({preventScroll:true});
   }};
+  if(layers.length)layers.at(-1).node.inert=true;
   layers.push(l);document.body.append(node);l.render();
   return l;
 }
@@ -268,6 +270,11 @@ function notesList(h,api,limit=Infinity){
 }
 export function formatSeries(h,n){
   const unit=h.repeat?.streakUnit||h.repeat?.unit;
+  const locale=typeof document!=='undefined'?(document.documentElement.lang||'ru'):'ru';
+  if(locale!=='ru' && h.repeat?.type!=='interval'){
+    const selected=unit?.startsWith('week')?'week':unit?.startsWith('month')?'month':'day';
+    return new Intl.NumberFormat(locale,{style:'unit',unit:selected,unitDisplay:'long'}).format(n);
+  }
   const forms=(unit==='weeks'||unit==='week')?['неделя','недели','недель']:(unit==='months'||unit==='month')?['месяц','месяца','месяцев']:h.repeat?.type==='interval'?['отметка','отметки','отметок']:['день','дня','дней'];
   return n+' '+forms[n%10===1&&n%100!==11?0:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?1:2];
 }
@@ -402,7 +409,10 @@ export function openStats(habits,api){
     const history=active.map(h=>series(h,pastEnd));
     const streakMetrics=el('div','hd-metrics');
     streakMetrics.append(metric('Текущая серия',String(Math.max(0,...history.map(x=>x.current)))),metric('Лучшая серия',String(Math.max(0,...history.map(x=>x.best)))));
-    body.append(streakMetrics,button('HabitKit Wrapped · Обзор вашего года',()=>openWrapped(available,api),'calendar-days'));
+    const wrapped=button('HabitKit Wrapped · Обзор вашего года',()=>openWrapped(available,api));
+    wrapped.className='hd-wrapped-banner';
+    wrapped.replaceChildren(el('strong','','HabitKit Wrapped'),el('small','','Обзор вашего года'));
+    body.append(streakMetrics,wrapped);
   });
 }
 function openWrapped(habits,api){
@@ -412,24 +422,40 @@ function openWrapped(habits,api){
     const canvas=el('canvas','hd-wrapped'),[w,k]=ratio.split(':').map(Number);
     canvas.width=720;canvas.height=720*k/w;const c=canvas.getContext('2d');
     const active=habits.filter(h=>chosen.has(h.id)), H=canvas.height;
-    const grad=c.createLinearGradient(0,0,720,H);grad.addColorStop(0,accent);grad.addColorStop(1,dark?'#23162a':'#f8e9ff');
-    c.fillStyle=grad;c.fillRect(0,0,720,H);c.fillStyle=dark?'#fff':'#181019';
-    c.font='bold 21px sans-serif';c.fillText('HabitKit Wrapped',36,55);c.font='bold 48px sans-serif';c.fillText(year+' · In Review',36,119);
-    const rows=Math.min(active.length,Math.max(1,Math.floor((H-190)/62))),rowHeight=(H-204)/Math.max(rows,1);
-    active.slice(0,rows).forEach((h,i)=>{
-      const y=168+i*rowHeight;c.font='bold 22px sans-serif';c.fillStyle=dark?'#fff':'#181019';c.fillText(h.name,38,y,620);
-      const size=Math.max(1,Math.min(10,(rowHeight-33)/7)),start=year+'-01-01',offset=(parse(start).getDay()-weekStart()+7)%7;
+    const grad=c.createLinearGradient(0,0,720,H);
+    grad.addColorStop(0,accent);grad.addColorStop(1,'#922c9e');
+    c.fillStyle=grad;c.fillRect(0,0,720,H);
+    const contentHeight=126+active.length*120;
+    const scale=Math.min(1,(H-50)/contentHeight);
+    c.save();c.translate((720-666*scale)/2,(H-contentHeight*scale)/2);c.scale(scale,scale);
+    const block=(x,y,width,height,radius,color)=>{
+      c.fillStyle=color;c.beginPath();c.roundRect(x,y,width,height,radius);c.fill();
+    };
+    block(0,0,666,contentHeight,10,dark?'#201c18':'#faf8f5');
+    const ink=dark?'#f8e5c4':'#322a23';
+    c.fillStyle=ink;c.font='bold 30px sans-serif';c.fillText('HabitKit Wrapped',88,48);
+    c.fillStyle=accent;c.font='bold 21px sans-serif';c.fillText(year+' In Review',88,77);
+    const brand=['#a3cb31','#b78cb6','#57bb8b','#ee6552'];
+    for(let i=0;i<49;i++)block(28+(i%7)*7,29+Math.floor(i/7)*7,5.8,5.8,1.3,brand[Math.floor(i/14)]);
+    const start=year+'-01-01',offset=(parse(start).getDay()-weekStart()+7)%7;
+    active.forEach((h,i)=>{
+      const y=125+i*120;
+      block(25,y-19,30,30,7,h.color+'30');
+      c.fillStyle=h.color;c.font='bold 21px sans-serif';c.fillText(h.name,64,y+4,567);
+      const glyph=globalThis.iconCodes?.[h.icon];
+      c.font=glyph?'18px Lucide':'16px sans-serif';c.fillText(glyph?String.fromCodePoint(glyph):(h.icon||'✓'),31,y+3,20);
       for(let j=0;j<366;j++){
         const date=move(start,j);if(+date.slice(0,4)!==year)break;
-        const col=Math.floor((j+offset)/7),row=(j+offset)%7;c.fillStyle=completed(h,date)?h.color:dark?'#ffffff30':'#00000022';
-        c.fillRect(39+col*12,y+10+row*(size+1),10,size);
+        const col=Math.floor((j+offset)/7),row=(j+offset)%7;
+        if(date.endsWith('-01')){c.fillStyle=ink;c.font='bold 8px sans-serif';c.fillText(fmt(date,{month:'short'}),28+col*11.5,y+25);}
+        block(28+col*11.5,y+32+row*9.8,9,8,1.5,completed(h,date)?h.color:h.color+'38');
       }
     });
-    if(active.length>rows){c.fillStyle=dark?'#fff':'#181019';c.font='18px sans-serif';c.fillText('+'+(active.length-rows)+' · '+active.slice(rows).map(h=>h.name).join(', '),38,H-25,650);}
+    c.restore();
     body.append(heading(year+' в обзоре'),canvas);
     const form=el('div','hd-wrapped-form'), yearSelect=el('select','hd-select');yearSelect.setAttribute('aria-label','Год');
     for(let y=thisYear;y>=firstYear;y--){const option=el('option','',y);option.value=y;yearSelect.append(option);}yearSelect.value=year;yearSelect.onchange=()=>{year=Number(yearSelect.value);view.render();};
-    const aspect=el('select','hd-select');aspect.setAttribute('aria-label','Формат');for(const r of ['9:16','1:1','4:5','16:9']){const opt=el('option','',r);aspect.append(opt);}aspect.value=ratio;aspect.onchange=()=>{ratio=aspect.value;view.render();};
+    const aspect=el('select','hd-select');aspect.setAttribute('aria-label','Формат');for(const r of ['1:1','9:16','16:9']){const opt=el('option','',r);aspect.append(opt);}aspect.value=ratio;aspect.onchange=()=>{ratio=aspect.value;view.render();};
     const pick=button('Привычки',()=>layer('Привычки',api,(list)=>{
       for(const h of habits){const row=userText('label','hd-row',h.name),check=el('input');check.type='checkbox';check.checked=chosen.has(h.id);check.onchange=()=>{if(check.checked)chosen.add(h.id);else chosen.delete(h.id);};row.append(check);list.append(row);}
       list.append(button('Готово',pop));

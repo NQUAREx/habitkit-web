@@ -11,7 +11,7 @@ const modeHints = {
   build:{binary:'Отмечайте день — сделано или не сделано',count:'Считайте до дневной цели — стаканы, подходы, страницы',measure:'Записывайте количество с единицей — 2 л воды, 7,5 км'},
   quit:{binary:'День считается чистым, пока вы не отметите срыв',count:'Считай срывы и оставайся ниже дневного лимита',measure:'Записывай количество и оставайся ниже дневного лимита'}
 };
-const labels = {main:'Новая привычка',repeat:'Цель и серия',icon:'Изменить значок',reminders:'Напоминание',time:'Напоминание',categories:'Категории',category:'Создать категорию'};
+const labels = {main:'Новая привычка',repeat:'Цель и серия',weekdays:'В определённые дни',icon:'Изменить значок',reminders:'Напоминание',categories:'Категории',category:'Создать категорию'};
 const week = [[1,'Пн'],[2,'Вт'],[3,'Ср'],[4,'Чт'],[5,'Пт'],[6,'Сб'],[0,'Вс']];
 const allDays = week.map(([id]) => id);
 const groups = {
@@ -23,7 +23,7 @@ const groups = {
   'Разное':'airplay anchor archive bell bird bolt box bus cat circle cloud compass crown dog feather fire-extinguisher fish folder key layers link lock magnet map-pin orbit package paw-print plane power radio rainbow route sailboat send shield-check snowflake sparkle square star sunrise sunset train tree-pine truck umbrella waves wheat wrench'
 };
 const namesForIcons = Object.fromEntries(Object.entries(groups).map(([label,names])=>[label,names.split(' ')]));
-const basicCategories = {'Здоровье':'heart','Фитнес':'dumbbell','Работа':'briefcase','Финансы':'wallet','Личное':'user','Обучение':'book-open'};
+const basicCategories = {Art:'palette',Finances:'wallet',Fitness:'dumbbell',Health:'heart',Nutrition:'apple',Social:'users',Study:'book-open',Work:'briefcase',Other:'layers',Morning:'sunrise',Day:'sun',Evening:'moon'};
 const esc = value => String(value??'').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const glyph = (name,size=20) => /^[a-z][a-z0-9-]*$/.test(name) ? window.icon(name,size) : '<span class="he-emoji">'+esc(name)+'</span>';
 const label = value => '<span class="he-label">'+esc(value)+'</span>';
@@ -57,9 +57,9 @@ export function editHabit(habit,onSave,onClose){
   const lastFocus=document.activeElement;
   document.body.append(overlay);
   const body=overlay.querySelector('.he-body'),head=overlay.querySelector('.he-head'),foot=overlay.querySelector('.he-foot');
-  let page='main', parents=[], iconTab='icons', query='',iconTarget='habit', remindersIndex=-1, reminderDraft, categoryDraft, catalog=readCategories(),emojiEntries=[];
-  let alert=null;
-  const valid=()=>data.name.trim() && (data.mode==='binary'||Number.isFinite(Number(data.target))&&Number(data.target)>0) && (data.repeat.type!=='weekdays'||data.repeat.days.length);
+  let page='main', parents=[], iconTab='icons', query='',iconTarget='habit', categoryDraft, catalog=readCategories(),emojiEntries=[];
+  let categorySelection=[],alert=null;
+  const valid=()=>data.name.trim() && (data.mode==='binary'||Number.isFinite(Number(data.target))&&Number(data.target)>0) && data.reminders.every(r=>r.days.length&&r.time) && (data.repeat.type!=='weekdays'||data.repeat.days.length);
   function dismiss(){
     document.removeEventListener('keydown',keyDown,true);
     if(window.habitEditorBack===back)delete window.habitEditorBack;
@@ -68,7 +68,26 @@ export function editHabit(habit,onSave,onClose){
   function save(){
     if(!valid())return;
     data.name=data.name.trim();data.target=Number(data.target)||1;
-    dismiss();onSave(data);
+    const finish=()=>{dismiss();onSave(data)};
+    if(!original||!['kind','mode','target','unit','step'].some(k=>String(original[k]??'')!==String(data[k]??''))){finish();return}
+    const rules=data.historyRules||[],now=dateKey();
+    const nextDay=(key,delta)=>{const d=new Date(key+'T12:00:00');d.setDate(d.getDate()+delta);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+    const from=rules.length?nextDay(rules.at(-1).until,1):original.start;
+    if(!from||from>=now){finish();return}
+    const rule={from,until:nextDay(now,-1),kind:original.kind,mode:original.mode,target:original.target,unit:original.unit,step:original.step};
+    const apply=clear=>{
+      if(clear){
+        rule.cleared=true;
+        for(const [day,entry] of Object.entries(data.logs)){
+          if(day<rule.from||day>rule.until)continue;
+          if(entry.note)data.logs[day]={value:0,note:entry.note};else delete data.logs[day];
+        }
+      }
+      data.historyRules=[...rules,rule];finish();
+    };
+    if(original.kind==='quit'&&data.kind==='build'){
+      showAlert('Сохранить чистые дни?','С '+rule.from+' по '+rule.until+' это была привычка, которую вы бросали. Сохраните её чистые дни или очистите этот период.',[['Сохранить как выполненные',()=>apply(false)],['Очистить период',()=>apply(true)],['Отменить',closeAlert]]);
+    }else apply(false);
   }
   function cancel(){dismiss();onClose?.()}
   function confirmExit(){
@@ -113,29 +132,34 @@ export function editHabit(habit,onSave,onClose){
       label('Повтор')+row(repeatDescription(),'open','repeat',miniweek+glyph('chevron-right',16))+
       label('Учёт')+options(modeLabels,data.mode,'mode')+caption(modeHints[data.kind][data.mode])+trackingFields()+
       label('Напоминание')+row(data.reminders.length?data.reminders.map(r=>r.time).join(', '):'Нет напоминаний','open','reminders',glyph('chevron-right',16))+
-      label('Категории')+row(data.categories.length?data.categories.join(', '):'Категории','open','categories',glyph('chevron-right',16));
+      label('Категории')+row(data.categories.length?data.categories.join(', '):'Нет','open','categories',glyph('chevron-right',16));
   }
   function trackingFields(){
     if(data.mode==='binary')return '';
     const quit=data.kind==='quit';
     return (data.mode==='measure'?field('Единица','unit',data.unit,'text','placeholder="км, страницы, минуты…"'):'')+
       field(quit?'Оставайся ниже':'Дневная цель','target',data.target,'number','inputmode="decimal" min="0.000001" step="'+(data.mode==='measure'?'any':'1')+'"')+
-      caption(quit?'День остаётся чистым, пока вы держитесь ниже этого количества':'Квадрат будет полностью заполнен при достижении этого числа')+
-      (data.mode==='count'?label('При нажатии')+options({incremental:'Добавить 1',manual:'Ввести итог'},data.onTap,'onTap')+caption(data.onTap==='manual'?'Открывает редактор для ввода итога за день.':'Добавляет единицу. При достижении '+(quit?'лимита':'цели')+' открывает редактор.'):'');
+      caption(quit?'День остаётся чистым, пока вы держитесь ниже этого количества':'Достигнув этого количества, вы завершаете день')+
+      (label('При нажатии')+options({incremental:'Добавить 1',manual:'Ввести итог'},data.onTap,'onTap')+caption(data.onTap==='manual'?'Открывает редактор для ввода итога за день.':'Добавляет единицу. При достижении '+(quit?'лимита':'цели')+' открывает редактор.'));
   }
   function repeatPage(){
     const r=data.repeat, period=r.type==='monthly'?'месяц':'неделя', limit=r.type==='weekly'?7:31;
-    const step='<div class="he-inner"><div class="he-step"><button '+cmd('goal',-1)+' aria-label="Уменьшить" '+(r.goal<=1?'disabled':'')+'>−</button><b>'+r.goal+' / '+(r.type==='interval'?'дни':period)+'</b><button '+cmd('goal',1)+' aria-label="Увеличить" '+(r.goal>=limit?'disabled':'')+'>+</button></div></div>';
+    const step='<div class="he-inner"><div class="he-step"><button '+cmd('goal',-1)+' aria-label="Уменьшить" '+(r.goal<=1?'disabled':'')+'>−</button><b>'+(r.type==='interval'?'Каждые '+r.goal+' дн.':r.goal+' / '+period)+'</b><button '+cmd('goal',1)+' aria-label="Увеличить" '+(r.goal>=limit?'disabled':'')+'>+</button></div></div>';
     let html=label('Повтор')+'<div class="he-group">'+Object.entries(repeats).map(([key,name])=>row(name,'repeat',key,key===r.type?glyph('check',20):'')+(key===r.type&&['weekly','monthly','interval'].includes(key)?step:'')).join('')+'</div>';
-    if(r.type==='weekdays')html+=label('Какие дни')+days(r.days,'repeatDay')+'<div class="he-presets"><button '+cmd('preset','work')+'>Будни</button><button '+cmd('preset','weekend')+'>Выходные</button></div><p class="he-help">Серия считает выбранные дни подряд. Остальные дни свободны. В остальные дни напоминания автоматически отключены.</p>';
     if(r.type==='weekly'||r.type==='monthly'){
       const monthly=r.type==='monthly', countUnit=monthly?'months':'weeks';
       html+=label('Единица серии')+options({days:'Дни',[countUnit]:monthly?'Месяцы':'Недели'},r.streakUnit,'streakUnit')+
         caption(r.streakUnit==='days'?'Каждый день выполнения засчитывается в серию, если достигнута цель на '+(monthly?'месяц':'неделю')+' ('+r.goal+').':(monthly?'Каждый месяц':'Каждая неделя')+' с достигнутой целью добавляет единицу к серии.')+
         fillSwitch(monthly?'Заполнять выполненный месяц':'Заполнять выполненную неделю','Когда вы набираете '+r.goal+', остальные дни получают маленькую отметку.');
     }
-    if(r.type==='interval')html+=label('Как считается')+'<p class="he-help">Отмечайте хотя бы раз в '+r.goal+' дн. В дни, которые можно пропустить, напоминаний нет.</p>'+fillSwitch('Заполнять дни между отметками','Дни, которые можно пропустить, получают маленький квадрат вместо точки.');
+    if(r.type==='interval')html+=label('Как считается')+fillSwitch('Заполнять дни между отметками','Дни, которые можно пропустить, получают маленький квадрат вместо точки, и сетка выглядит заполненной.')+label('Пример')+
+      '<div class="he-rule-example">'+Array.from({length:Math.min(r.goal*3,14)},(_,i)=>'<span><i class="'+(i%r.goal===0?'done':r.fill?'soft':'')+'"></i></span>').join('')+'</div>'+caption('сделано · не нужно')+'<p class="he-help">Отмечайте хотя бы раз в '+r.goal+' дн. Между отметками можно пропустить '+(r.goal-1)+' дн., и серия не прервётся.</p><p class="he-help">В дни, которые можно пропустить, напоминаний нет. Они приходят, когда пора сделать следующую отметку.</p>';
     return html;
+  }
+  function weekdayPage(){
+    return label('Какие дни')+days(data.repeat.days,'repeatDay')+'<div class="he-presets"><button '+cmd('preset','work')+'>Будни</button><button '+cmd('preset','weekend')+'>Выходные</button><button '+cmd('preset','all')+'>Каждый день</button></div>'+label('Как считается')+
+      '<div class="he-rule-example">'+week.map(([id,short])=>'<span><i class="'+(data.repeat.days.includes(id)?'done':'')+'"></i>'+short+'</span>').join('')+'</div>'+
+      '<p class="he-help">Серия считает выбранные дни подряд. Остальные дни свободны: они никогда не прерывают серию и не снижают вашу регулярность.</p><p class="he-help">Сделали в свободный день? Это видно в сетке и учитывается в общем итоге.</p><p class="he-help">В остальные дни напоминания автоматически отключены.</p>';
   }
   function fillSwitch(title,desc){return '<label class="he-switch"><span><b>'+esc(title)+'</b><br><span class="he-help">'+esc(desc)+'</span></span><input type="checkbox" data-field="fill" '+(data.repeat.fill?'checked':'')+'></label>'}
   let limit=96;
@@ -149,7 +173,7 @@ export function editHabit(habit,onSave,onClose){
       const matches=choices.filter(([name,desc])=>String(desc).toLowerCase().includes(search)||name.includes(search));
       return matches.length?'<div class="he-picks">'+matches.slice(0,limit).map(([n,d])=>wrap(n,d)).join('')+'</div>'+(matches.length>limit?row('Больше','more'):''):'<div class="he-empty"><strong>'+ (iconTab==='emoji'?'Эмодзи не найдены':'Значки не найдены')+'</strong>Попробуйте другой поисковый запрос</div>';
     }
-    const sections=Object.entries(namesForIcons).map(([title,names])=>label(title)+'<div class="he-picks">'+names.filter(name=>!available.length||available.includes(name)).map(name=>wrap(name,name)).join('')+'</div>');
+    const sections=['Деятельность','Спорт','Еда и напитки','Финансы','Искусство','Разное'].map(k=>[k,namesForIcons[k]]).map(([title,names])=>label(title)+'<div class="he-picks">'+names.filter(name=>!available.length||available.includes(name)).map(name=>wrap(name,name)).join('')+'</div>');
     if(available.length)sections.push(label('Больше значков')+'<div class="he-picks">'+available.slice(0,limit).map(name=>wrap(name,name)).join('')+'</div>'+(available.length>limit?row('Больше','more'):''));
     return sections.join('');
   }
@@ -157,23 +181,23 @@ export function editHabit(habit,onSave,onClose){
     return options({icons:'Значок',emoji:'Эмодзи'},iconTab,'iconTab')+'<input type="search" class="he-picker-search" data-field="search" aria-label="Поиск" placeholder="'+(iconTab==='emoji'?'Поиск на английском (или эмодзи)':'Поиск на английском')+'" value="'+esc(query)+'"><div data-results>'+iconResults()+'</div>';
   }
   function remindersPage(){
-    return (data.reminders.length?'<div class="he-group">'+data.reminders.map((r,i)=>row(r.time,'editReminder',i,esc(week.filter(([id])=>r.days.includes(id)).map(([,day])=>day).join(' '))+glyph('chevron-right',16))).join('')+'</div>':'<div class="he-empty">'+glyph('bell',38)+'<strong>Нет напоминаний</strong>Добавьте напоминание к вашей привычке для ежедневных уведомлений.</div>')+
-      (data.reminders.length<3?row('Добавить напоминание','editReminder',-1,glyph('plus',18)):'');
-  }
-  function timePage(){
-    return field('Время','time',reminderDraft.time,'time','required')+label('Дни')+days(reminderDraft.days,'reminderDay')+
-      '<div class="he-presets"><button '+cmd('reminderPreset','all')+'>Выбрать всё</button><button '+cmd('reminderPreset','none')+'>Убрать всё</button></div>'+
-      (data.repeat.type==='weekdays'?row('Использовать дни привычки','reminderPreset','habit'):'')+
-      '<p class="he-help">Напоминания повторяются в это время и не приходят, если привычка на сегодня уже выполнена.</p>'+
-      (reminderDraft.days.length?row('Добавить в календарь','exportReminder','',glyph('calendar-plus',18)):'')+
-      (remindersIndex>=0?row('Удалить напоминание','removeReminder','','<span class="he-danger">'+glyph('trash-2',18)+'</span>'):'');
+    const cards=data.reminders.map((r,i)=>{
+      const selected=d=>r.days.includes(d);
+      const dayBtns=week.map(([d,title])=>'<button '+cmd('reminderDay',i+':'+d)+' aria-pressed="'+selected(d)+'">'+title+'</button>').join('');
+      const overlap=data.repeat.type==='weekdays'&&r.days.some(d=>!data.repeat.days.includes(d));
+      return '<section class="he-reminder-card"><strong>Напоминание #'+(i+1)+'</strong><div class="he-daylist">'+dayBtns+'</div><div class="he-time-row"><input class="he-input" type="time" value="'+esc(r.time)+'" data-field="reminderTime" data-idx="'+i+'" aria-label="Время"><button '+cmd('removeReminder',i)+' class="he-danger" aria-label="Удалить напоминание">'+glyph('trash-2',19)+'</button></div>'+
+        (overlap?'<p class="he-help">Нет напоминаний: '+week.filter(([d])=>selected(d)&&!data.repeat.days.includes(d)).map(([,n])=>n).join(', ')+'</p>'+row('Использовать дни привычки','useHabitDays',i):'')+
+        (!r.days.length?'<p class="he-help">Выберите хотя бы один день.</p>':row('Добавить в календарь','exportReminder',i,glyph('calendar-plus',16)))+'</section>';
+    }).join('');
+    return (cards?caption('Напоминания повторяются в это время и не приходят, если привычка на сегодня уже выполнена.')+cards:'<div class="he-empty">'+glyph('bell',38)+'<strong>Нет напоминаний</strong>Добавьте напоминание к вашей привычке для ежедневных уведомлений.</div>')+
+      (data.reminders.length<3?row('Добавить напоминание','addReminder','',glyph('plus',18)):'');
   }
   function categoryPage(){
     const items={...catalog};
     for(const name of data.categories)items[name]||='tag';
-    return '<p class="he-help">Выберите одну или несколько категорий, которые соответствуют вашей привычке</p><div class="he-group">'+
-      Object.entries(items).map(([name,ic])=>'<div class="he-category"><button class="he-row" '+cmd('toggleCategory',name)+'>'+glyph(ic,21)+esc(name)+'<span class="he-tail">'+(data.categories.includes(name)?glyph('check',20):'')+'</span></button><button '+cmd('editCategory',name)+' aria-label="Редактировать '+esc(name)+'">'+glyph('pencil',16)+'</button></div>').join('')+
-      '</div>'+row('Создать категорию','editCategory','',glyph('plus',18));
+    return '<p class="he-help">Выберите одну или несколько категорий, которые соответствуют вашей привычке</p><div class="he-category-chips">'+
+      Object.entries(items).map(([name,ic])=>'<span class="he-category-chip"><button '+cmd('toggleCategory',name)+' aria-pressed="'+categorySelection.includes(name)+'">'+glyph(ic,17)+esc(name)+'</button>'+(!Object.hasOwn(basicCategories,name)?'<button class="he-category-edit" aria-label="Редактировать '+esc(name)+'" '+cmd('editCategory',name)+'>'+glyph('pencil',14)+'</button>':'')+'</span>').join('')+
+      '<button class="he-new-category" '+cmd('editCategory','')+'>'+glyph('plus',17)+'Создать категорию</button></div>';
   }
   function editCategoryPage(){
     return '<p class="he-help">'+(categoryDraft.original?'Измените существующую категорию, измените имя или значок':'Создайте новую категорию. Выберите значок и имя')+'</p>'+
@@ -181,11 +205,11 @@ export function editHabit(habit,onSave,onClose){
   }
   function render(scroll=body.scrollTop){
     const focusKey=document.activeElement?.dataset?.cmd, focusVal=document.activeElement?.dataset?.val;
-    overlay.style.setProperty('--hc',data.color);
-    const title=page==='main'&&original?'Редактировать привычку':page==='category'&&categoryDraft?.original?'Редактировать категорию':labels[page];
+    overlay.style.setProperty('--hc',data.color);overlay.dataset.page=page;
+    const title=page==='reminders'?'Напоминание ('+data.reminders.length+' / 3)':page==='main'&&original?'Редактировать привычку':page==='category'&&categoryDraft?.original?'Редактировать категорию':labels[page];
     head.innerHTML='<button class="he-back" '+cmd('back')+' aria-label="'+(page==='main'?'Закрыть':'Назад')+'">'+glyph(page==='main'?'x':'chevron-left',20)+'</button><span>'+esc(title)+'</span><span></span>';
-    body.innerHTML=({main,repeat:repeatPage,icon:iconPage,reminders:remindersPage,time:timePage,categories:categoryPage,category:editCategoryPage})[page]();
-    foot.hidden=!['main','time','category'].includes(page);
+    body.innerHTML=({main,repeat:repeatPage,weekdays:weekdayPage,icon:iconPage,reminders:remindersPage,categories:categoryPage,category:editCategoryPage})[page]();
+    foot.hidden=!['main','category','categories'].includes(page);
     foot.innerHTML=foot.hidden?'':'<button class="he-primary" '+cmd('save')+'>Сохранить</button>';
     translateUI(overlay,new Set([data.name,data.description,...Object.keys(catalog).filter(k=>!Object.hasOwn(basicCategories,k))]));
     validate();body.scrollTop=scroll;
@@ -197,7 +221,6 @@ export function editHabit(habit,onSave,onClose){
   function validate(){
     const btn=foot.querySelector('button');if(!btn)return;
     if(page==='main')btn.disabled=!valid();
-    if(page==='time')btn.disabled=!reminderDraft.time||!reminderDraft.days.length;
     if(page==='category')btn.disabled=!categoryDraft.name.trim()||Object.hasOwn(catalog,categoryDraft.name.trim())&&categoryDraft.name.trim()!==categoryDraft.original;
   }
   function startIcons(target){
@@ -208,7 +231,7 @@ export function editHabit(habit,onSave,onClose){
     const el=event.target,key=el.dataset.field;
     if(!key)return;
     if(key==='search'){query=el.value;limit=96;body.querySelector('[data-results]').innerHTML=iconResults()}
-    else if(key==='time')reminderDraft.time=el.value;
+    else if(key==='reminderTime'&&el.value)data.reminders[Number(el.dataset.idx)].time=el.value;
     else if(key==='fill')data.repeat.fill=el.checked;
     else if(key==='categoryName')categoryDraft.name=el.value;
     else data[key]=el.value;
@@ -220,45 +243,45 @@ export function editHabit(habit,onSave,onClose){
     const {cmd:action,val}=hit.dataset;
     switch(action){
       case 'back':back();return;
-      case 'open':open(val);return;
+      case 'open':if(val==='categories')categorySelection=[...data.categories];open(val);return;
       case 'icons':startIcons(val);return;
       case 'save':
-        if(page==='time'){
-          const saved={...reminderDraft,days:[...reminderDraft.days]};
-          if(remindersIndex<0)data.reminders.push(saved);else data.reminders[remindersIndex]=saved;
-          back();
-        }else if(page==='category'){
+        if(page==='categories'){data.categories=[...categorySelection];back()}else if(page==='category'){
           const name=categoryDraft.name.trim();
-          if(categoryDraft.original&&name!==categoryDraft.original){delete catalog[categoryDraft.original];data.categories=data.categories.filter(c=>c!==categoryDraft.original)}
+          if(categoryDraft.original&&name!==categoryDraft.original){delete catalog[categoryDraft.original];categorySelection=categorySelection.filter(c=>c!==categoryDraft.original)}
           catalog[name]=categoryDraft.icon;
           localStorage.setItem('habitkit.categories',JSON.stringify(catalog));
-          if(!data.categories.includes(name))data.categories.push(name);
+          if(!categorySelection.includes(name))categorySelection.push(name);
           back();
         }else save();
         return;
       case 'kind':case 'color':case 'onTap':data[action]=val;break;
-      case 'mode':data.mode=val;if(val==='measure')data.onTap='manual';if(val==='count'&&data.target%1)data.target=Math.ceil(data.target);break;
+      case 'mode':data.mode=val;if(val==='count'&&data.target%1)data.target=Math.ceil(data.target);break;
       case 'repeat':
-        if(data.repeat.type!==val)data.repeat={...defaultRepeat(),type:val,goal:({weekly:3,monthly:10,interval:2})[val]||1,days:val==='weekdays'?[1,2,3,4,5]:[...allDays]};
+        if(data.repeat.type!==val)data.repeat={...defaultRepeat(),type:val,goal:({weekly:3,monthly:5,interval:2})[val]||1,days:val==='weekdays'?[1,2,3,4,5]:[...allDays]};
+        if(val==='weekdays'){open('weekdays');return}
         break;
       case 'goal':data.repeat.goal=Math.min(data.repeat.type==='weekly'?7:31,Math.max(1,+data.repeat.goal+Number(val)));break;
       case 'repeatDay':{const next=toggle(data.repeat.days,Number(val));if(next.length)data.repeat.days=next;break}
-      case 'preset':data.repeat.days=val==='work'?[1,2,3,4,5]:[0,6];break;
+      case 'preset':data.repeat.days=val==='work'?[1,2,3,4,5]:val==='weekend'?[0,6]:[...allDays];break;
       case 'streakUnit':data.repeat.streakUnit=val;break;
-      case 'editReminder':remindersIndex=Number(val);reminderDraft=remindersIndex<0?{time:'09:00',days:[...data.repeat.days]}:clone(data.reminders[remindersIndex]);open('time');return;
-      case 'reminderDay':reminderDraft.days=toggle(reminderDraft.days,Number(val));break;
-      case 'reminderPreset':reminderDraft.days=val==='all'?[...allDays]:val==='habit'?[...data.repeat.days]:[];break;
+      case 'addReminder':if(data.reminders.length<3)data.reminders.push({time:'10:00',days:[...data.repeat.days]});break;
+      case 'reminderDay':{
+        const [id,day]=val.split(':').map(Number),r=data.reminders[id];r.days=toggle(r.days,day);break;
+      }
+      case 'useHabitDays':data.reminders[Number(val)].days=[...data.repeat.days];break;
       case 'exportReminder':{
-        const selected=reminderDraft.days.filter(d=>data.repeat.type!=='weekdays'||data.repeat.days.includes(d));
-        if(selected.length)import('./settings.js').then(({exportReminderCalendar})=>exportReminderCalendar({...reminderDraft,days:selected},data.name.trim()||'HabitKit',data.id+'-'+reminderDraft.time));
+        const r=data.reminders[Number(val)];
+        const selected=r.days.filter(d=>data.repeat.type!=='weekdays'||data.repeat.days.includes(d));
+        if(selected.length)import('./settings.js').then(({exportReminderCalendar})=>exportReminderCalendar({...r,days:selected},data.name.trim()||'HabitKit',data.id+'-'+val));
         else showAlert('Дни вне расписания привычки','В эти дни напоминаний не будет.',[['Закрыть',closeAlert]]);
         return;
       }
-      case 'removeReminder':data.reminders.splice(remindersIndex,1);back();return;
+      case 'removeReminder':data.reminders.splice(Number(val),1);break;
       case 'iconTab':iconTab=val;query='';limit=96;break;
       case 'more':limit+=192;body.querySelector('[data-results]').innerHTML=iconResults();return;
       case 'pickIcon':if(iconTarget==='category')categoryDraft.icon=val;else data.icon=val;back();return;
-      case 'toggleCategory':data.categories=toggle(data.categories,val);break;
+      case 'toggleCategory':categorySelection=toggle(categorySelection,val);break;
       case 'editCategory':categoryDraft={name:val,original:val,icon:catalog[val]||'tag'};open('category');return;
       default:return;
     }

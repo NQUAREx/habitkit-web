@@ -185,12 +185,13 @@ export function openSettings(state,save,close,first='home') {
       case 'archive':html=archive();break;
       case 'archiveHabit':{const h=state.habits.find(h=>h.id===archivedId);html=group(row(h?.name,{raw:true,symbol:'archive'})+row('Восстановить',{id:'unarchive',symbol:'archive-restore'})+row('Удалить навсегда',{id:'delete',symbol:'trash-2'}));break}
       case 'sort':html=sort();break;
-      case 'intro':html='<div class="hk-hero">'+ico('grid-3x3',48)+'<h2>'+esc(translateLabel('Добро пожаловать в'))+' HabitKit</h2></div><div class="hk-intro-grid">'+intro.map(([symbol,title,sub])=>row(title,{symbol,sub})).join('')+'</div>'+mainButton('Продолжить','back');break;
-      case 'news':html=Object.entries(releases).map(([v,items])=>heading(v)+group(items.map(([title,sub])=>row(title,{sub})).join(''))).join('')+mainButton('Продолжить','back');break;
+      case 'intro':html='<div class="hk-hero"><h2>'+esc(translateLabel('Добро пожаловать в'))+'<br>Habit<span>Kit</span></h2></div><div class="hk-intro-grid">'+intro.map(([symbol,title,sub])=>row(title,{symbol,sub})).join('')+'</div>'+mainButton('Продолжить','back');break;
+      case 'news':html='<img class="hk-release-banner" src="./assets/release-1-19.webp" alt="">'+Object.entries(releases).map(([v,items])=>heading(v)+group((v==='1.19'?items.slice(0,3):items).map(([title,sub])=>row(title,{sub,symbol:'sparkles'})).join(''))).join('')+mainButton('Продолжить','back');break;
       case 'pro':html='<div class="hk-hero">'+ico('sparkles',48)+'<h2>HabitKit Pro</h2></div>'+group(row('Веб-версия',{sub:'Возможности трекера доступны без подписки.'}))+mainButton('Готово','back');break;
       case 'info':html='<div class="hk-hero">'+ico('grid-3x3',48)+'<h2>HabitKit</h2></div>'+group(row('GitHub Pages',{sub:'Данные хранятся в браузере на этом устройстве.'})+row('Исходный код',{id:'link',value:'repo',symbol:'github'}));break;
       case 'privacy':html=note('Привычки, заметки и настройки сохраняются в хранилище браузера на этом устройстве. Файл резервной копии содержит эти данные. Статические файлы приложения загружаются с GitHub Pages.')+group(row('GitHub Privacy Statement',{id:'link',value:'policy',symbol:'external-link'}));break;
     }
+    overlay.dataset.page=screen();
     const backLabel=stack.length===1?'Закрыть':'Назад';
     backBtn.innerHTML=ico(stack.length===1?'x':'chevron-left',22);backBtn.setAttribute('aria-label',translateLabel(backLabel));
     overlay.querySelector('h2').textContent=translateLabel(sections[screen()]||'Политика конфиденциальности');

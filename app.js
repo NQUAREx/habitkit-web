@@ -1,7 +1,7 @@
 import {translateUI} from './locale.js';
 import {editHabit} from './editor.js';
 import {openDetail,openDay,openStats,streak,completed,filled,formatSeries,rulesAt,closeDetails} from './details.js';
-import {openSettings,applySettings,maybeDailyBackup} from './settings.js';
+import {openSettings,openIntroduction,applySettings,maybeDailyBackup} from './settings.js';
 
 const root=document.querySelector('#dashboard'), sheets=document.querySelector('#sheets');
 const key='habitkit.web.v1', defaults={habits:[],prefs:{}};
@@ -84,6 +84,16 @@ function render(){
 function sheet(title,body){sheets.innerHTML=`<div class="hk-scrim"><section class="hk-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hk-handle"></div><h2>${esc(title)}</h2>${body}</section></div>`;translateUI(sheets,new Set([...names(),...state.habits.map(h=>h.name)]));sheets.querySelector('button,input')?.focus();}
 function closeSheet(){sheets.replaceChildren();}
 function choices(items,current,action){return items.map(([id,label])=>`<button class="item" data-sheet="${action}" data-id="${esc(id)}">${esc(label)}${id===current?icon('check',18):''}</button>`).join('');}
+function monthSheet(){
+ const currentYear=new Date().getFullYear(),selectedYear=Number(selectedMonth.slice(0,4));
+ const firstYear=Math.min(currentYear-10,...state.habits.map(h=>Number(h.start?.slice(0,4))||currentYear));
+ const monthOptions=Array.from({length:12},(_,i)=>{
+   const value=String(i+1).padStart(2,'0');
+   return '<option value="'+value+'" '+(value===selectedMonth.slice(5)?'selected':'')+'>'+esc(fmt('2024-'+value+'-01',{month:'long'}))+'</option>';
+ });
+ const yearOptions=Array.from({length:currentYear-firstYear+1},(_,i)=>currentYear-i).map(y=>'<option '+(y===selectedYear?'selected':'')+'>'+y+'</option>');
+ sheet('Выбрать месяц','<div class="hk-monthpicker"><label>Месяц<select id="choose-month">'+monthOptions.join('')+'</select></label><label>Год<select id="choose-year">'+yearOptions.join('')+'</select></label></div><button class="item primary" data-sheet="month">Показать месяц</button><button class="item" data-sheet="cancel">Отмена</button>');
+}
 function orderSheet(){sheet('Выполненные привычки',choices(Object.entries(orderNames),p().completed||'inline','order')+'<p>Привычки, от которых вы отказываетесь, остаются видимыми.</p>');}
 function compactSheet(){const count=p().compactDays||5;sheet('Настройки компактного списка','<p>Настройте количество дней для отображения в компактном списке</p><div class="choices">'+Array.from({length:7},(_,i)=>`<button data-sheet="days" data-id="${i+1}" class="${count===i+1?'primary':''}">${i+1}</button>`).join('')+'</div><p>Настройте, будут ли скрыты названия привычек</p>'+choices([['hide','Скрыто'],['show','Видимо']],p().compactNames===false?'hide':'show','compact-names'));}
 function categoriesSheet(){sheet('Категории',choices([['','Все категории'],...names().map(n=>[n,n])],category,'category')+'<button class="item" data-sheet="manage">Перемещать категории</button>');}
@@ -106,7 +116,7 @@ function action(id,h){switch(id){
  case 'new':edit();break;case 'settings':openSettings(state,save,render);break;case 'stats':openStats(state.habits.filter(h=>!h.archived),api);break;
  case 'check':quick(h,today());break;case 'filters':filtersOpen=!filtersOpen;p().filtersOpen=filtersOpen;save();break;case 'order':orderSheet();break;
  case 'reset':search='';category='';p().completed='inline';save();break;case 'search':searchOpen=!searchOpen;search='';render();root.querySelector('input')?.focus();break;
- case 'month':sheet('Выбрать месяц',`<input type="month" id="choose-month" max="${today().slice(0,7)}" value="${selectedMonth}"><button class="item" data-sheet="month">Готово</button>`);break;
+ case 'month':monthSheet();break;
  case 'categories':categoriesSheet();break;case 'compact-settings':compactSheet();break;default:if(id.startsWith('view-'))setView(id.slice(5));
 }}
 root.addEventListener('click',e=>{if(suppressClick){suppressClick=false;return;}const target=e.target,el=target.closest('[data-h]'),h=el&&state.habits.find(x=>String(x.id)===el.dataset.h),btn=target.closest('[data-action]'),d=target.closest('[data-cell]'),q=target.closest('[data-quick]');if(btn)action(btn.dataset.action,h);else if(h&&q)quick(h,q.dataset.quick);else if(h&&d)openDay(h,d.dataset.cell,api);else if(h)openDetail(h,api);});
@@ -115,7 +125,7 @@ root.addEventListener('input',e=>{if(e.target.id==='searchHabits'){search=e.targ
 sheets.addEventListener('click',e=>{if(e.target.classList.contains('hk-scrim')){closeSheet();return;}const b=e.target.closest('[data-sheet]');if(!b)return;const id=b.dataset.id;
  switch(b.dataset.sheet){
  case 'days':p().compactDays=Number(id);save();compactSheet();return;case 'compact-names':p().compactNames=id==='show';save();compactSheet();return;
- case 'order':p().completed=id;break;case 'month':{const input=sheets.querySelector('input');if(!input.value||!input.reportValidity())return;selectedMonth=input.value;break;}
+ case 'order':p().completed=id;break;case 'month':selectedMonth=sheets.querySelector('#choose-year').value+'-'+sheets.querySelector('#choose-month').value;break;case 'cancel':closeSheet();return;
  case 'category':category=id;break;case 'manage':manageCats();return;
  case 'up':case 'down':{const list=names(),a=Number(id),bIndex=a+(b.dataset.sheet==='up'?-1:1);if(bIndex>=0&&bIndex<list.length){[list[a],list[bIndex]]=[list[bIndex],list[a]];p().categories=list;save();}manageCats();return;}
  case 'delete-category':if(confirm('Удалить категорию «'+id+'»?')){state.habits.forEach(h=>h.categories=h.categories?.filter(c=>c!==id)||[]);save();}manageCats();return;
@@ -136,7 +146,10 @@ let lastDay=today(),lastWidth=innerWidth;
 window.addEventListener('resize',()=>{if(Math.abs(lastWidth-innerWidth)>15){lastWidth=innerWidth;render();}});
 window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){let next=JSON.parse(e.newValue);state.habits=next.habits;state.prefs=next.prefs;render();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lastDay!==today()){lastDay=today();selectedMonth=today().slice(0,7);render();}});
-render();maybeDailyBackup(state);if(storageProblem)notify('Локальное хранилище недоступно');
+render();maybeDailyBackup(state);
+if(!storageProblem&&!p().introduced&&!state.habits.length){
+ openIntroduction(state,save,()=>{p().introduced=true;save();});
+}if(storageProblem)notify('Локальное хранилище недоступно');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notify('Не удалось подготовить автономный режим'));
 
 
