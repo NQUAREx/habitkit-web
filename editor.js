@@ -1,9 +1,9 @@
 import {bindSheetDrag,enterPanel,leavePanel,slideContent} from './motion.js';
 import {translateUI} from './locale.js';
 const palette = [
-  ['Красный','#ff5f4d'],['Оранжевый','#ff8425'],['Янтарный','#ffad12'],['Жёлтый','#ffba00'],['Лайм','#a4cd24'],['Зелёный','#49c657'],['Изумрудный','#30b96a'],
-  ['Сине-зелёный','#28bb84'],['Бирюзовый','#1bb9a3'],['Небесный','#34a5ae'],['Синий','#6093a9'],['Индиго','#817ca8'],['Фиолетовый','#a778a6'],['Пурпурный','#be74a7'],
-  ['Фуксия','#e56aad'],['Розовый','#f86178'],['Роза','#ff6359'],['Шиферный','#94927f'],['Серый','#9d927a'],['Нейтральный','#a69471'],['Камень','#ac916d']
+  ['Красный','#f87171'],['Оранжевый','#fb923c'],['Янтарный','#fbbf24'],['Жёлтый','#facc15'],['Лайм','#a3e635'],['Зелёный','#4ade80'],['Изумрудный','#34d399'],
+  ['Сине-зелёный','#2dd4bf'],['Бирюзовый','#22d3ee'],['Небесный','#38bdf8'],['Синий','#60a5fa'],['Индиго','#818cf8'],['Фиолетовый','#a78bfa'],['Пурпурный','#c084fc'],
+  ['Фуксия','#e879f9'],['Розовый','#f472b6'],['Роза','#fb7185'],['Шиферный','#94a3b8'],['Серый','#9ca3af'],['Нейтральный','#a3a3a3'],['Камень','#a8a29e']
 ];
 const repeats = {daily:'Каждый день', weekdays:'В определённые дни', weekly:'Несколько раз в неделю', monthly:'Несколько раз в месяц', interval:'Раз в несколько дней'};
 const kindLabels = {build:'Создать',quit:'Бросить'};
@@ -45,7 +45,7 @@ async function getEmojis(){
 }
 export function editHabit(habit,onSave,onClose){
   const original = habit ? clone(habit) : null;
-  const data = {id:crypto.randomUUID(),name:'',description:'',color:palette[0][1],icon:'activity',kind:'build',mode:'binary',target:1,unit:'',step:1,onTap:'incremental',reminders:[],categories:[],start:dateKey(),logs:{},...original};
+  const data = {id:crypto.randomUUID(),name:'',description:'',color:palette[10][1],icon:'activity',kind:'build',mode:'binary',target:1,unit:'',step:1,onTap:'incremental',reminders:[],categories:[],start:dateKey(),logs:{},...original};
   data.repeat={...defaultRepeat(),...data.repeat};
   data.reminders=data.reminders.map(r=>typeof r==='string'?{time:r,days:[...allDays]}:{days:[...allDays],...r});
   const initial=JSON.stringify(data);
@@ -60,6 +60,7 @@ export function editHabit(habit,onSave,onClose){
   document.body.append(overlay);
   const body=overlay.querySelector('.he-body'),head=overlay.querySelector('.he-head'),foot=overlay.querySelector('.he-foot');
   let page='main', parents=[], iconTab='icons', query='',iconTarget='habit', categoryDraft, catalog=readCategories(),emojiEntries=[];
+  let iconSearchOpen=false;
   let categorySelection=[],alert=null;
   const valid=()=>data.name.trim() && (data.mode==='binary'||Number.isFinite(Number(data.target))&&Number(data.target)>0) && data.reminders.every(r=>r.days.length&&r.time) && (data.repeat.type!=='weekdays'||data.repeat.days.length);
   function dismiss(){
@@ -146,8 +147,13 @@ export function editHabit(habit,onSave,onClose){
   }
   function repeatPage(){
     const r=data.repeat, period=r.type==='monthly'?'месяц':'неделя', limit=r.type==='weekly'?7:31;
-    const step='<div class="he-inner"><div class="he-step"><button '+cmd('goal',-1)+' aria-label="Уменьшить" '+(r.goal<=1?'disabled':'')+'>−</button><b>'+(r.type==='interval'?'Каждые '+r.goal+' дн.':r.goal+' / '+period)+'</b><button '+cmd('goal',1)+' aria-label="Увеличить" '+(r.goal>=limit?'disabled':'')+'>+</button></div></div>';
-    let html=label('Повтор')+'<div class="he-group">'+Object.entries(repeats).map(([key,name])=>row(name,'repeat',key,key===r.type?glyph('check',20):'')+(key===r.type&&['weekly','monthly','interval'].includes(key)?step:'')).join('')+'</div>';
+    const step='<div class="he-inner"><div class="he-step"><b>'+(r.type==='interval'?'Каждые '+r.goal+' дн.':r.goal+' / '+period)+'</b><button '+cmd('goal',-1)+' aria-label="Уменьшить" '+(r.goal<=1?'disabled':'')+'>−</button><button '+cmd('goal',1)+' aria-label="Увеличить" '+(r.goal>=limit?'disabled':'')+'>+</button></div></div>';
+    const samples={daily:[0,1,2,3,4,5,6],weekdays:[0,1,2,3,4],weekly:[0,2,4],monthly:[0,1,3,6],interval:[0,3,6]};
+    let html=label('Повтор')+'<div class="he-group">'+Object.entries(repeats).map(([key,name])=>{
+      const dots='<span class="he-repeat-dots" aria-hidden="true">'+week.map((_,i)=>'<i class="'+(samples[key].includes(i)?'on':'')+'"></i>').join('')+'</span>';
+      const selected=key===r.type;
+      return '<div class="he-repeat-option'+(selected?' selected':'')+'"><button class="he-row" '+cmd('repeat',key)+' aria-pressed="'+selected+'">'+dots+esc(name)+'<span class="he-tail">'+(selected?'<span class="he-check">'+glyph('check',14)+'</span>':key==='weekdays'?glyph('chevron-right',15):'')+'</span></button>'+(selected&&['weekly','monthly','interval'].includes(key)?step:'')+'</div>';
+    }).join('')+'</div>';
     if(r.type==='weekly'||r.type==='monthly'){
       const monthly=r.type==='monthly', countUnit=monthly?'months':'weeks';
       html+=label('Единица серии')+options({days:'Дни',[countUnit]:monthly?'Месяцы':'Недели'},r.streakUnit,'streakUnit')+
@@ -180,7 +186,7 @@ export function editHabit(habit,onSave,onClose){
     return sections.join('');
   }
   function iconPage(){
-    return options({icons:'Значок',emoji:'Эмодзи'},iconTab,'iconTab')+'<input type="search" class="he-picker-search" data-field="search" aria-label="Поиск" placeholder="'+(iconTab==='emoji'?'Поиск на английском (или эмодзи)':'Поиск на английском')+'" value="'+esc(query)+'"><div data-results>'+iconResults()+'</div>';
+    return (iconSearchOpen?'<input type="search" class="he-picker-search" data-field="search" aria-label="Поиск" placeholder="'+(iconTab==='emoji'?'Поиск на английском (или эмодзи)':'Поиск на английском')+'" value="'+esc(query)+'">':'')+'<div data-results>'+iconResults()+'</div>';
   }
   function remindersPage(){
     const cards=data.reminders.map((r,i)=>{
@@ -209,7 +215,9 @@ export function editHabit(habit,onSave,onClose){
     const focusKey=document.activeElement?.dataset?.cmd, focusVal=document.activeElement?.dataset?.val;
     overlay.style.setProperty('--hc',data.color);overlay.dataset.page=page;
     const title=page==='reminders'?'Напоминание ('+data.reminders.length+' / 3)':page==='main'&&original?'Редактировать привычку':page==='category'&&categoryDraft?.original?'Редактировать категорию':labels[page];
-    head.innerHTML='<button class="he-back" '+cmd('back')+' aria-label="'+(page==='main'?'Закрыть':'Назад')+'">'+glyph(page==='main'?'x':'chevron-left',20)+'</button><span>'+esc(title)+'</span><span></span>';
+    head.innerHTML='<button class="he-back" '+cmd('back')+' aria-label="'+(page==='main'?'Закрыть':'Назад')+'">'+glyph(page==='main'?'x':'chevron-left',20)+'</button>'+ (page==='icon'
+      ?options({icons:'Значок',emoji:'Эмодзи'},iconTab,'iconTab')+'<button class="he-back" aria-label="Поиск" '+cmd('iconSearch')+'>'+glyph('search',17)+'</button>'
+      :'<span>'+esc(title)+'</span><span></span>');
     body.innerHTML=({main,repeat:repeatPage,weekdays:weekdayPage,icon:iconPage,reminders:remindersPage,categories:categoryPage,category:editCategoryPage})[page]();
     foot.hidden=!['main','category','categories'].includes(page);
     foot.innerHTML=foot.hidden?'':'<button class="he-primary" '+cmd('save')+'>Сохранить</button>';
@@ -226,7 +234,7 @@ export function editHabit(habit,onSave,onClose){
     if(page==='category')btn.disabled=!categoryDraft.name.trim()||Object.hasOwn(catalog,categoryDraft.name.trim())&&categoryDraft.name.trim()!==categoryDraft.original;
   }
   function startIcons(target){
-    iconTarget=target;query='';iconTab='icons';limit=96;open('icon');
+    iconSearchOpen=false;iconTarget=target;query='';iconTab='icons';limit=96;open('icon');
     getEmojis().then(list=>{emojiEntries=list;if(page==='icon'&&iconTab==='emoji')body.querySelector('[data-results]').innerHTML=iconResults()});
   }
   overlay.addEventListener('input',event=>{
@@ -280,6 +288,7 @@ export function editHabit(habit,onSave,onClose){
         return;
       }
       case 'removeReminder':data.reminders.splice(Number(val),1);break;
+      case 'iconSearch':iconSearchOpen=!iconSearchOpen;query='';render(0);if(iconSearchOpen)body.querySelector('[data-field="search"]').focus();return;
       case 'iconTab':iconTab=val;query='';limit=96;break;
       case 'more':limit+=192;body.querySelector('[data-results]').innerHTML=iconResults();return;
       case 'pickIcon':if(iconTarget==='category')categoryDraft.icon=val;else data.icon=val;back();return;

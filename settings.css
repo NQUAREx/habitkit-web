@@ -63,3 +63,43 @@
 .hk-track-thumb {display:block;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0003}
 .hk-settings .hk-track.on {background:#34a853}
 .hk-track.on .hk-track-thumb {transform:translateX(20px)}
+.hk-settings .hk-setting-sheet {border-radius:20px 20px 0 0}
+.hk-settings header {min-height:51px;border-bottom:0;grid-template-columns:38px 1fr 38px}
+.hk-settings header button {width:38px;height:38px;background:var(--surface);border:1px solid var(--line)}
+.hk-settings .hk-setting-row {min-height:52px}
+.hk-settings .hk-track.on {background:#7028cb}
+@media(max-width:600px) {
+  .hk-settings .hk-setting-sheet {height:calc(100% - max(20px,calc(var(--safe-top) + 10px)))}
+  .hk-settings .hk-scroll {padding-inline:10px}
+}
+.hk-settings[data-page=reminder] .hk-setting-sheet {height:auto;max-height:83dvh}
+.hk-settings[data-page=reminder] .hk-scroll {padding-bottom:max(16px,var(--safe-bottom))}
+.hk-settings .hk-reminder-field {align-items:stretch;flex-direction:column;gap:5px}
+.hk-reminder-field :is(input,textarea) {
+  width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);resize:vertical;
+}
+
+.hk-pro-card {
+  margin:15px 0 20px;padding:18px 16px 16px;border:1px solid var(--line);
+  border-radius:20px;background:var(--panel);
+}
+.hk-pro-card > div {display:flex;align-items:center;gap:14px}
+.hk-pro-card img {width:56px;height:56px;border-radius:14px}
+.hk-pro-card strong {font-size:18px}
+.hk-pro-card small {display:block;margin-top:2px;color:var(--muted);font-size:12px}
+.hk-pro-mark {color:var(--accent)}
+.hk-settings .hk-pro-card button {
+  margin-top:18px;width:100%;text-align:center;border-radius:28px;color:white;
+  background:linear-gradient(105deg,#7471dc,#8886ed 70%,#a8a8f7);min-height:46px;font-size:14px;font-weight:650;
+}
+.hk-settings [data-act=page] > .hk-symbol {
+  width:34px;height:34px;display:grid;place-items:center;border-radius:12px;
+  color:var(--icon-tone,var(--accent));
+  background:color-mix(in srgb,var(--icon-tone,var(--accent)) 17%,var(--panel));
+}
+.hk-settings [data-val=general] {--icon-tone:#f472b6}
+.hk-settings [data-val=overview] {--icon-tone:#2dd4bf}
+.hk-settings [data-val=reminder] {--icon-tone:#22d3ee}
+.hk-settings [data-val=theme] {--icon-tone:#fbbf24}
+.hk-settings [data-val=language] {--icon-tone:#a78bfa}
+.hk-settings [data-val=archive] {--icon-tone:#34d399}

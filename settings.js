@@ -68,7 +68,7 @@ export function exportReminderCalendar(reminder,title='HabitKit',uid='daily'){
   const local=[date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join('')+'T'+pad(hour)+pad(minute)+'00';
   const clean=x=>String(x).replaceAll('\\','\\\\').replaceAll('\r','').replaceAll('\n','\\n').replaceAll(',','\\,').replaceAll(';','\\;');
   const codes=['SU','MO','TU','WE','TH','FR','SA'];
-  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//HabitKit Web//Reminders//RU','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+clean(uid)+'@habitkit-web','DTSTAMP:'+stamp().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z'),'DTSTART:'+local,'DURATION:PT1M','SUMMARY:'+clean(title),'RRULE:FREQ=WEEKLY;BYDAY='+reminder.days.map(d=>codes[d]).join(','),'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+clean(title),'END:VALARM','END:VEVENT','END:VCALENDAR',''];
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//HabitKit Web//Reminders//RU','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+clean(uid)+'@habitkit-web','DTSTAMP:'+stamp().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z'),'DTSTART:'+local,'DURATION:PT1M','SUMMARY:'+clean(title),'RRULE:FREQ=WEEKLY;BYDAY='+reminder.days.map(d=>codes[d]).join(','),'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+clean(reminder.message?.trim()||title),'END:VALARM',...(reminder.message?.trim()?['DESCRIPTION:'+clean(reminder.message.trim())]:[]),'END:VEVENT','END:VCALENDAR',''];
   download(lines.join('\r\n'),'text/calendar;charset=utf-8','habitkit-reminder.ics');
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -131,7 +131,8 @@ export function openSettings(state,save,close,first='home') {
   const prefsRows=(pairs)=>pairs.map(([key,label])=>toggle(label,key,pref(key))).join('');
   const pick=(items,act,val)=>group(Object.entries(items).map(([key,label])=>choice(label,act,key,val===key)).join(''));
   function home(){
-    return row('HabitKit Pro',{id:'page',value:'pro',symbol:'sparkles',extra:'hk-pro',sub:'Веб-версия'})+
+    return '<section class="hk-pro-card"><div><img src="./assets/icon-192.png" alt=""><span><strong>Habit<span class="hk-pro-mark">Kit</span> Pro</strong><small>Неограниченное количество привычек</small></span></div>'+
+      '<button type="button" '+action('page','pro')+'>Подробнее о HabitKit Pro</button></section>'+
       heading('Приложение')+group(newScreen('general','settings-2')+newScreen('overview','layout-dashboard')+newScreen('reminder','bell')+newScreen('theme','sun-moon')+newScreen('language','languages')+newScreen('archive','archive')+newScreen('backup','database-backup')+newScreen('sort','list-ordered'))+
       heading('HabitKit')+group(newScreen('intro','hand')+newScreen('news','sparkles')+row('Обратная связь',{id:'link',value:'feedback',symbol:'message-square'}))+
       heading('Информация')+group(row('Сайт',{id:'link',value:'website',symbol:'globe'})+row('Политика конфиденциальности',{id:'privacy',symbol:'shield-check'})+newScreen('info','info'));
@@ -149,7 +150,9 @@ export function openSettings(state,save,close,first='home') {
   }
   function rem(){
     return note('Настройте ежедневное уведомление, чтобы напоминать о выполнении привычек.')+
-      group(toggle('Включить ежедневные напоминания о проверке','draftReminder',reminder.enabled)+'<div class="hk-week">'+[1,2,3,4,5,6,0].map(d=>'<button '+action('day',d)+' aria-pressed="'+reminder.days.includes(d)+'">'+esc(new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'short'}).format(new Date(2023,0,1+d)))+'</button>').join('')+'</div><label class="hk-setting-row"><span class="hk-copy">Время</span><input type="time" aria-label="Время" value="'+esc(reminder.time)+'"></label>')+
+      group(toggle('Включить ежедневные напоминания о проверке','draftReminder',reminder.enabled)+'<div class="hk-week">'+[1,2,3,4,5,6,0].map(d=>'<button '+action('day',d)+' aria-pressed="'+reminder.days.includes(d)+'">'+esc(new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'short'}).format(new Date(2023,0,1+d)))+'</button>').join('')+'</div><label class="hk-setting-row"><span class="hk-copy">Время</span><input type="time" aria-label="Время" value="'+esc(reminder.time)+'"></label>'+
+        '<label class="hk-setting-row hk-reminder-field"><span>Заголовок</span><input type="text" data-reminder="title" value="'+esc(reminder.title||'')+'"></label>'+
+        '<label class="hk-setting-row hk-reminder-field"><span>Сообщение</span><textarea data-reminder="message" rows="2">'+esc(reminder.message||'')+'</textarea></label>')+
       mainButton('Сохранить','saveReminder')+group(row('Добавить в календарь',{id:'calendar',symbol:'calendar-plus',sub:'Скачайте событие с напоминанием для выбранных дней.'}))+note('Чтобы получать напоминания при закрытом приложении, импортируйте событие в календарь устройства.');
   }
   function backup(){
@@ -213,7 +216,10 @@ export function openSettings(state,save,close,first='home') {
   scroller.addEventListener('dragover',e=>{if(dragId)e.preventDefault()});
   scroller.addEventListener('drop',e=>{e.preventDefault();const dest=e.target.closest('[data-drag]')?.dataset.drag;if(dragId&&dest)reorder(dragId,dest);dragId=null});
   scroller.addEventListener('dragend',()=>{dragId=null});
-  scroller.addEventListener('input',e=>{if(e.target.type==='time')reminder.time=e.target.value});
+  scroller.addEventListener('input',e=>{
+    if(e.target.type==='time')reminder.time=e.target.value;
+    if(e.target.dataset.reminder)reminder[e.target.dataset.reminder]=e.target.value;
+  });
   scroller.addEventListener('change',async e=>{
     if(e.target.type!=='file'||!e.target.files.length)return;
     try {
@@ -245,7 +251,7 @@ export function openSettings(state,save,close,first='home') {
         case 'day':{const d=Number(val);reminder.days=reminder.days.includes(d)?reminder.days.filter(n=>n!==d):[...reminder.days,d];break}
         case 'calendar':case 'saveReminder':
           if((id==='calendar'||reminder.enabled)&&(!reminder.days.length||!reminder.time)){notice='Выберите дни и время.';break}
-          if(id==='calendar'){exportReminderCalendar(reminder);return}
+          if(id==='calendar'){exportReminderCalendar(reminder,reminder.title?.trim()||'HabitKit');return}
           state.prefs.reminder=copy(reminder);persist();back();return;
         case 'backup':storeSnapshot(state);notice='Копия сохранена на этом устройстве.';break;
         case 'export':download(JSON.stringify(snapshot(state),null,2),'application/json','habitkit-web-'+stamp().slice(0,10)+'.json');return;
@@ -287,7 +293,7 @@ export function openSettings(state,save,close,first='home') {
 export function openIntroduction(state,save,close){return openSettings(state,save,close,'intro')}
 
 const colorNames=['red','orange','amber','yellow','lime','green','emerald','teal','cyan','sky','blue','indigo','violet','purple','fuchsia','pink','rose','slate','gray','neutral','stone'];
-const colors=['#ff5f4d','#ff8425','#ffad12','#ffba00','#a4cd24','#49c657','#30b96a','#28bb84','#1bb9a3','#34a5ae','#6093a9','#817ca8','#a778a6','#be74a7','#e56aad','#f86178','#ff6359','#94927f','#9d927a','#a69471','#ac916d'];
+const colors=['#f87171','#fb923c','#fbbf24','#facc15','#a3e635','#4ade80','#34d399','#2dd4bf','#22d3ee','#38bdf8','#60a5fa','#818cf8','#a78bfa','#c084fc','#e879f9','#f472b6','#fb7185','#94a3b8','#9ca3af','#a3a3a3','#a8a29e'];
 function localDate(value,offset=0){
   if(typeof value!=='string')throw Error('Некорректная дата');
   if(safeDate(value))return value;

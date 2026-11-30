@@ -47,3 +47,55 @@
 .he-reminder-card{background:var(--panel);border:1px solid var(--line);padding:15px;border-radius:17px;margin:12px 0}.he-time-row{display:flex;align-items:center;gap:10px}.he-time-row>button{width:42px;height:42px}.he-time-row+.he-row{margin-top:9px}.he-reminder-card .he-daylist button{background:var(--bg)}
 .he-shade,.he-sheet {color-scheme:inherit}
 .he-sheet {border-radius:28px 28px 0 0}
+
+/* Dimensions measured on the 375-point iPhone layout. */
+.he-sheet {
+  height:calc(100% - max(20px,calc(var(--safe-top) + 10px)));
+  border-radius:20px 20px 0 0;
+}
+.he-handle {width:40px;margin:8px auto 5px;background:#57575b}
+.he-head {min-height:51px;gap:8px;padding:0 12px;font-size:18px}
+.he-shade button.he-back {
+  width:38px;height:38px;background:var(--surface);border:1px solid var(--line);
+}
+.he-shade[data-page=icon] .he-head {grid-template-columns:38px minmax(0,220px) 38px;justify-content:space-between}
+.he-head .he-segment {min-height:46px;border-radius:28px}
+.he-head .he-segment button {border-radius:24px;font-size:12px}
+.he-head .he-segment button[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 18%,var(--panel))}
+.he-body {padding-top:22px;scrollbar-width:none}
+.he-shade[data-page=main] .he-body {padding-top:10px}
+.he-hero {height:154px;gap:12px}
+.he-hero .he-icon-caption {padding:0}
+.he-label {font-size:11px;letter-spacing:.05em;margin:12px 5px 6px}
+.he-colors {grid-auto-rows:49px;row-gap:0;align-items:center;margin:6px 0 17px}
+.he-colors button {width:37px;height:37px;border-radius:13px}
+@media(max-width:350px) {.he-colors button {width:32px;height:32px}}
+.he-shade .he-input,.he-shade .he-row,.he-segment,.he-group {
+  background:color-mix(in srgb,var(--panel) 75%,var(--surface));
+  border-radius:17px;
+}
+.he-segment {min-height:50px}
+.he-segment button {font-size:12px;border-radius:13px}
+.he-caption {font-size:11px}
+.he-picks {grid-template-columns:repeat(auto-fill,minmax(49px,1fr));gap:8px}
+.he-picks button {min-height:50px;border:1px solid var(--line);border-radius:15px}
+.he-repeat-option + .he-repeat-option {border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.he-shade .he-repeat-option > .he-row {min-height:52px;background:none;border:0;font-size:14px;text-align:start}
+.he-group .he-repeat-option.selected {background:color-mix(in srgb,var(--hc) 7%,var(--panel))}
+.he-repeat-dots {display:inline-flex;align-items:center;gap:2px;min-width:50px}
+.he-repeat-dots i {width:5px;height:5px;border-radius:2px;background:color-mix(in srgb,var(--hc) 20%,var(--panel))}
+.he-repeat-dots i.on,.he-check {background:var(--hc)}
+.he-check {display:grid;place-items:center;width:24px;height:24px;color:#12141a;border-radius:50%}
+.he-step {justify-content:flex-end;gap:8px}
+.he-step b {margin-inline-end:auto;padding-inline-start:24px}
+.he-step button {min-width:64px;height:45px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.he-shade[data-page=weekdays] .he-daylist button {
+  aspect-ratio:1;min-width:0;border-radius:50%;border:1px solid var(--line);padding:0;font-size:13px;
+}
+.he-shade[data-page=weekdays] .he-daylist button[aria-pressed=true] {background:var(--hc);color:#111723;border-color:transparent}
+.he-presets button {flex:0 1 auto;border-radius:25px;padding:10px 16px;font-size:12px}
+.he-foot {padding:10px 24px max(16px,calc(var(--safe-bottom) + 6px))}
+.he-shade .he-primary {min-height:54px;font-size:14px;color:white}
+.he-shade .he-primary:disabled {background:var(--surface);opacity:1;color:var(--muted)}
+.he-alert {width:min(100%,295px);background:var(--panel);border-radius:30px;padding:20px 22px 12px}
+.he-alert button {justify-content:center;border-radius:28px!important;min-height:52px}

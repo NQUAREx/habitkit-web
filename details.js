@@ -102,7 +102,7 @@ const layers=[];
 function pop(){
   const layer=layers.pop();
   if(!layer)return;
-  if(layer.node.classList.contains('hd-stats'))leavePanel(layer.node);
+  if(layer.node.matches('.hd-stats,.hd-share'))leavePanel(layer.node);
   else leavePanel(layer.node,layer.node,true);
   if(layers.length){layers.at(-1).node.inert=false;layers.at(-1).render();}
   else layer.api.close?.();
@@ -127,7 +127,7 @@ function layer(title,api,draw,color) {
   }};
   if(layers.length)layers.at(-1).node.inert=true;
   layers.push(l);document.body.append(node);l.render();
-  if(node.classList.contains('hd-stats'))enterPanel(node);
+  if(node.matches('.hd-stats,.hd-share'))enterPanel(node);
   else slideContent(node,1);
   return l;
 }
@@ -242,7 +242,9 @@ function monthCard(h,month,onMonth,api){
 }
 function heatmap(habits,end){
   const card=el('div','hd-heat');
-  const cols=44, offset=(parse(end).getDay()-weekStart()+7)%7;
+  const cols=habits.length===1?Math.max(19,Math.min(44,Math.floor((innerWidth-76)/13))):44;
+  card.style.setProperty('--heat-cols',cols);
+  const offset=(parse(end).getDay()-weekStart()+7)%7;
   const start=move(end,-(cols-1)*7-offset);
   const months=el('div','hd-heat-labels'),grid=el('div','hd-heat-grid');let previous='';
   card.setAttribute('aria-label','Тепловая карта');
@@ -314,37 +316,71 @@ export function openDetail(h,api){
     if(api.prefs?.notes!==false)body.append(list);
   },h.color);
 }
+function colorMixForShare(hex) {
+  const rgb=hex.slice(1).match(/.{2}/g);
+  if(rgb?.length!==3)return hex;
+  return '#'+rgb.map((channel,index)=>Math.round(parseInt(channel,16)*.72+(index===0?42:4)).toString(16).padStart(2,'0')).join('');
+}
 export function openShare(h,api){
   let dark=true, color=h.color, showDone=true, showDescription=true, showSeries=true;
   layer('Поделиться привычкой',api,(body,actions,view)=>{
-    const canvas=el('canvas','hd-share-preview');canvas.width=1080;canvas.height=640;
-    const c=canvas.getContext('2d');
-    const gradient=c.createLinearGradient(0,0,1080,640);gradient.addColorStop(0,color);gradient.addColorStop(1,color+'aa');
-    c.fillStyle=gradient;c.fillRect(0,0,1080,640);
-    c.fillStyle=dark?'#161616':'#fafafa';c.beginPath();c.roundRect(28,30,1024,555,22);c.fill();
-    c.fillStyle=color;c.font='bold 54px sans-serif';c.fillText(h.name,55,98,950);
-    c.font='30px sans-serif';c.fillStyle=dark?'#bdbdbd':'#555';
-    if(showDescription)c.fillText(h.description || '',55,146,950);
-    const end=today(), offset=(parse(end).getDay()-weekStart()+7)%7, first=move(end,-(39*7+offset));
-    for(let column=0;column<40;column++)for(let row=0;row<7;row++){
-      const date=move(first,column*7+row);
-      if(date>end)continue;
-      c.fillStyle=completed(h,date) ? color : dark?'#373737':'#ddd';
-      c.beginPath();c.roundRect(55+24.2*column,190+row*35,20,27,4);c.fill();
+    view.node.classList.add('hd-share');
+    const close=view.node.querySelector('.hd-head > button');
+    close.setAttribute('aria-label','Закрыть');
+    close.replaceChildren(icon('x',17));
+    const canvas=el('canvas','hd-share-preview');
+    canvas.width=1020;canvas.height=768;
+    const ctx=canvas.getContext('2d');
+    ctx.scale(3,3);
+    const rounded=(x,y,w,height,radius,fill)=>{
+      ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,height,radius);ctx.fill();
+    };
+    const gradient=ctx.createLinearGradient(0,0,340,256);
+    gradient.addColorStop(0,color);
+    gradient.addColorStop(1,colorMixForShare(color));
+    rounded(0,0,340,256,24,gradient);
+    rounded(30,34,280,188,12,dark?'#161619':'#fafafa');
+    rounded(39,43,50,50,12,dark?'#292124':'#f1e9ed');
+    const code=globalThis.iconCodes?.[h.icon];
+    ctx.fillStyle=dark?'#f2f2f4':'#18181b';
+    ctx.font=code?'27px Lucide':'23px sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText(code?String.fromCodePoint(code):h.icon||'✦',64,78,40);
+    ctx.textAlign='left';ctx.font='bold 17px sans-serif';ctx.fillText(h.name,106,74,showDone?139:188);
+    if(showDescription&&h.description){
+      ctx.font='10px sans-serif';ctx.fillStyle=dark?'#a2a2ab':'#62626a';
+      ctx.fillText(h.description,106,91,showDone?139:188);
     }
-    if(showDone){c.fillStyle=color;c.font='32px sans-serif';c.fillText((completed(h,end)?'✓ ':'○ ')+translateLabel(completed(h,end)?'Выполнено':'Не выполнено'),55,567);}
-    if(showSeries){c.textAlign='right';c.fillStyle=dark?'#f3f3f3':'#333';c.font='bold 32px sans-serif';c.fillText(formatSeries(h,streak(h,end)),1025,567);}
-    c.textAlign='right';c.fillStyle='#fff';c.font='bold 23px sans-serif';c.fillText('HabitKit',1035,622);
-    body.append(canvas,heading('Внешний вид'),switcher([[false,'Светлая'],[true,'Тёмная']],dark,val=>{dark=val;view.render();}));
-    body.append(heading('Цвет'));
+    const end=today(),offset=(parse(end).getDay()-weekStart()+7)%7,first=move(end,-(18*7+offset));
+    for(let column=0;column<19;column++)for(let row=0;row<7;row++){
+      const date=move(first,column*7+row);
+      rounded(39+column*13,105+row*13,10,10,3,completed(h,date)?color:dark?'#242124':'#eae7e9');
+    }
+    if(showDone){
+      rounded(251,43,50,50,12,completed(h,end)?color:(dark?'#292124':'#e9e5e8'));
+      ctx.fillStyle=completed(h,end)?'#fff':dark?'#aaa':'#555';ctx.textAlign='center';ctx.font='25px sans-serif';
+      ctx.fillText(completed(h,end)?'✓':'○',276,77);
+    }
+    ctx.fillStyle=dark?'#a2a2ab':'#62626a';ctx.textAlign='left';ctx.font='9px monospace';
+    ctx.fillText('habitkit.app',39,211);
+    if(showSeries){ctx.textAlign='right';ctx.fillText(formatSeries(h,streak(h,end)),300,211);}
+    ctx.fillStyle='#fff';ctx.textAlign='right';ctx.font='bold 13px sans-serif';ctx.fillText('HabitKit',319,247);
+    const shareImage=()=>shareCanvas(canvas,'HabitKit');
+    actions.append(button('Поделиться привычкой',shareImage,'share-2',true));
+    body.append(canvas,heading('Внешний вид'));
+    const appearance=el('div','hd-card hd-share-appearance');
+    const themeRow=el('div','hd-row','Тема');
+    themeRow.append(switcher([[false,'Светлая'],[true,'Тёмная']],dark,val=>{dark=val;view.render();}));
+    appearance.append(themeRow,heading('Цвет'));
+    body.append(appearance);
     const swatches=el('div','hd-swatches');
     for(const shade of ['#fb634c','#fb8620','#ffad16','#ffb300','#9ac719','#4ac155','#2abf72','#25b588','#1eaf9e','#349fa6','#508fb1','#776aaa','#996ba9','#ac64aa','#d75caa','#f56383','#f45e56','#979586','#a59983','#ab9678','#af9474']){
       const swatch=button(shade,()=>{color=shade;view.render();});swatch.style.background=shade;swatch.setAttribute('aria-pressed',String(color===shade));swatches.append(swatch);
-    }body.append(swatches);
+    }appearance.append(swatches);
     for(const [label,enabled,set] of [['Показывать индикатор выполнения',showDone,v=>showDone=v],['Показывать описание',showDescription,v=>showDescription=v],['Показывать серию',showSeries,v=>showSeries=v]]){
-      const row=el('label','hd-row',label),check=el('input');check.type='checkbox';check.checked=enabled;check.onchange=()=>{set(check.checked);view.render();};row.append(check);body.append(row);
+      const row=el('label','hd-row',label),check=el('input');check.type='checkbox';check.checked=enabled;check.onchange=()=>{set(check.checked);view.render();};row.append(check);appearance.append(row);
     }
-    const share=button('Поделиться привычкой',()=>shareCanvas(canvas,'HabitKit'),'share-2');
+    const share=button('Поделиться привычкой',shareImage,'share-2');
     share.className='hd-primary';body.append(share);
   },h.color);
 }

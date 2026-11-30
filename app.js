@@ -94,7 +94,7 @@ function gridCell(h,d,end){
  return `<span class="hk-cell${done?' done':!future&&filled(h,d)?' filled':''}${future?' future':''}${p().highlightToday!==false&&d===today()?' today':''}" ${future?'':`data-cell="${d}" title="${esc(fmt(d,{dateStyle:'long'}))}"`}></span>`;
 }
 function heatmap(h){
- const cols=Math.max(15,Math.min(60,Math.floor((root.clientWidth-78)/13))),end=today();
+ const cols=Math.max(15,Math.min(60,Math.floor((root.clientWidth-(p().dayLabels===false?44:60))/13))),end=today();
  const last=shift(end,(6-dateOf(end).getDay()+(p().weekStart??1)+7)%7);
  const first=shift(last,1-cols*7);let cells='',labels='',lastMonth=-1;
  for(let i=0;i<cols*7;i++){
@@ -103,7 +103,7 @@ function heatmap(h){
   cells+=gridCell(h,day,end);
  }
  const axis=Array.from({length:7},(_,i)=>`<span>${i%2===1?esc(fmt(shift(first,i),{weekday:'short'})):''}</span>`).join('');
- return `<div class="hk-chart" style="--cols:${cols}"><div class="hk-monthlabels">${p().monthLabels===false?'':labels}</div><div class="hk-axis">${p().dayLabels===false?'':axis}</div><div class="hk-grid" role="img" aria-label="График постоянства">${cells}</div></div>`;
+ return `<div class="hk-chart${p().dayLabels===false?' no-axis':''}" style="--cols:${cols}"><div class="hk-monthlabels">${p().monthLabels===false?'':labels}</div><div class="hk-axis">${p().dayLabels===false?'':axis}</div><div class="hk-grid" role="img" aria-label="График постоянства">${cells}</div></div>`;
 }
 function monthGrid(h){
  const first=selectedMonth+'-01',day=dateOf(first);const blank=(day.getDay()-(p().weekStart??1)+7)%7;
@@ -115,7 +115,7 @@ function check(h){let done=completed(h,today());return button('check',done?'От
 function card(h,month=false){
  const series=formatSeries(h,streak(h,today()));
  const avatar=`<span class="hk-avatar">${icon(h.icon||'activity',25)}</span>`;
- return `<article tabindex="0" role="button" aria-label="${esc(h.name)}" data-h="${esc(h.id)}" style="--hc:${color(h)}" class="${month?'hk-monthcard':'hk-card'}"><div class="hk-cardhead">${month?check(h):avatar}<div><strong>${esc(h.name)}</strong>${month&&p().monthStreak!==false?`<small>${esc(series)}</small>`:''}${p().cardCategories!==false&&h.categories?.length?`<small>${esc(h.categories.join(' · '))}</small>`:''}</div>${month?'':check(h)}</div>${month?monthGrid(h):heatmap(h)}${month?'':`<div class="hk-badges">${p().cardsStreak!==false?badge('flame',series):''}${p().streakGoal!==false?badge('target',repeatText(h)):''}</div>`}</article>`;
+ return `<article tabindex="0" role="button" aria-label="${esc(h.name)}" data-h="${esc(h.id)}" style="--hc:${color(h)}" class="${month?'hk-monthcard':'hk-card'}"><div class="hk-cardhead">${month?button('check',completed(h,today())?'Отменить сегодня':'Завершить сегодня',h.icon||'activity','hk-check'+(completed(h,today())?' done':'')):avatar}<div><strong>${esc(h.name)}</strong>${month&&p().monthStreak!==false?`<small>${esc(series)}</small>`:''}${p().cardCategories!==false&&h.categories?.length?`<small>${esc(h.categories.join(' · '))}</small>`:''}</div>${month?'':check(h)}</div>${month?monthGrid(h):heatmap(h)}${month?'':`<div class="hk-badges">${p().cardsStreak!==false?badge('flame',series):''}${p().streakGoal!==false?badge('target',repeatText(h)):''}</div>`}</article>`;
 }
 function compact(habits){
  const count=Math.max(1,Math.min(7,p().compactDays||5)),dates=Array.from({length:count},(_,i)=>shift(today(),i-count+1));
@@ -133,7 +133,7 @@ function render(){
  let list=active.filter(h=>(!category||h.categories?.includes(category))&&(!query||[h.name,h.description,...(h.categories||[])].join(' ').toLocaleLowerCase().includes(query)));
  const done=h=>h.kind!=='quit'&&completed(h,today());
  if(order==='hide')list=list.filter(h=>!done(h));if(order==='bottom')list.sort((a,b)=>Number(done(a))-Number(done(b)));
- const toolbar=`<header class="hk-toolbar">${button('settings','Настройки','settings')}<div class="hk-space"></div>${p().search?button('search','Поиск привычек','search'):''}${button('filters','Фильтры','list-filter')}${button('stats','Графики и статистика','chart-no-axes-combined')}${button('new','Новая привычка','plus','primary')}</header>`;
+ const toolbar=`<header class="hk-toolbar">${button('settings','Настройки','settings')}<div class="hk-space"></div>${p().search?button('search','Поиск привычек','search'):''}<button type="button" data-action="pro" aria-label="HabitKit Pro"><span class="hk-pro-badge">PRO</span></button>${button('filters','Фильтры','list-filter')}${button('stats','Графики и статистика','chart-no-axes-combined')}${button('new','Новая привычка','plus','primary')}</header>`;
  const pills=filtersOpen?`<div class="hk-pills">${p().completedFilter!==false?button('order',orderNames[order]||orderNames.inline,'list-checks'):''}${names().length&&p().showFilter!==false?`<button data-action="categories">${icon('tags',16)} ${p().categoryNames!==false?esc(category||'Все категории'):''}</button>`:''}</div>`:'';
  const nav=p().bottomBar!==false?`<nav class="hk-switch" style="--tab-index:${available.indexOf(view)}" aria-label="Режим просмотра"><span class="hk-selection" aria-hidden="true"></span>${available.map(v=>button('view-'+v,viewNames[v],viewIcons[v],view===v?'active':'')).join('')}</nav>`:'';
  let content;
@@ -155,6 +155,7 @@ function render(){
 }
 function sheet(title,body){const entering=!sheets.querySelector('.hk-scrim:not([inert])');sheets.innerHTML=`<div class="hk-scrim"><section class="hk-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hk-handle"></div><h2>${esc(title)}</h2>${body}</section></div>`;translateUI(sheets,new Set([...names(),...state.habits.map(h=>h.name)]));sheets.querySelector('button,input')?.focus({preventScroll:true});
  const panel=sheets.querySelector('.hk-sheet');
+ if(panel.querySelector('.hk-monthpicker'))panel.classList.add('hk-month-sheet');
  bindSheetDrag(panel.querySelector('.hk-handle'),panel,closeSheet);
  if(entering)enterPanel(panel);
 }
@@ -197,7 +198,7 @@ function setView(v){
  view=v;p().view=v;save();
 }
 function action(id,h){switch(id){
- case 'new':edit();break;case 'settings':openSettings(state,save,render);break;case 'stats':openStats(state.habits.filter(h=>!h.archived),api);break;
+ case 'pro':openSettings(state,save,render,'pro');break;case 'new':edit();break;case 'settings':openSettings(state,save,render);break;case 'stats':openStats(state.habits.filter(h=>!h.archived),api);break;
  case 'check':quick(h,today());break;case 'filters':filtersOpen=!filtersOpen;p().filtersOpen=filtersOpen;save();break;case 'order':orderSheet();break;
  case 'reset':search='';category='';p().completed='inline';save();break;case 'search':searchOpen=!searchOpen;search='';render();root.querySelector('input')?.focus();break;
  case 'month':monthSheet();break;
@@ -269,7 +270,7 @@ function checkReminders(){
    }
    return true;
  }).map(h=>h.name);
- if(p().reminder?.enabled&&due(p().reminder))messages.push('Проверьте привычки за сегодня');
+ if(p().reminder?.enabled&&due(p().reminder))messages.push([p().reminder.title?.trim(),p().reminder.message?.trim()].filter(Boolean).join(' — ')||'Проверьте привычки за сегодня');
  if(messages.length)notify(messages.join(' · '));
 }
 setInterval(checkReminders,15000);
